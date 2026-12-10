@@ -15,14 +15,17 @@ import {
 } from "@/db/schema";
 import {
   addDays,
+  evaluateChapterMonthlyEligibility,
   formatDateUTC,
   getDayOfWeek,
   getMonthlyCyclesInRange,
   getTodayInTimezone,
   getUpcomingMonthlyCycles,
+  isChapterEligibleForCycle,
   nextSundayOnOrAfter,
   selectNextMonthlyBatch,
   sortChaptersForMonthlyFifo,
+  type ChapterTopicEligibilityInput,
   type MonthlyCycleInfo,
 } from "./schedule";
 
@@ -72,6 +75,7 @@ export interface DashboardData {
     totalTopicPending: number;
     monthlyPending: number;
     monthlyPool: number;
+    monthlyWaiting: number;
     completedToday: number;
     loggedToday: number;
     solidifiedTotal: number;
@@ -123,6 +127,8 @@ export interface MonthlyPoolChapterDTO {
   chapterNotes: string | null;
   completedDate: string | null;
   completedAt: string | null;
+  readyDate: string | null;
+  readyAt: string | null;
   lastMonthlyReviewedAt: string | null;
   monthlyReviewCount: number;
   subjectId: string;
@@ -130,6 +136,22 @@ export interface MonthlyPoolChapterDTO {
   subjectColor: SubjectColorKey;
   queueRank: number;
   projectedCycle: MonthlyCycleInfo | null;
+  topics: ChapterTopicMiniDTO[];
+}
+
+export interface MonthlyWaitingChapterDTO {
+  chapterId: string;
+  chapterName: string;
+  chapterNotes: string | null;
+  completedDate: string | null;
+  completedAt: string | null;
+  monthlyReviewCount: number;
+  subjectId: string;
+  subjectName: string;
+  subjectColor: SubjectColorKey;
+  totalTopics: number;
+  solidifiedTopics: number;
+  remainingTopics: number;
   topics: ChapterTopicMiniDTO[];
 }
 
@@ -163,6 +185,7 @@ export interface MonthlyPageData {
   monthlyBatchSize: number;
   pendingItems: MonthlyPendingItemDTO[];
   rotationPool: MonthlyPoolChapterDTO[];
+  waitingChapters: MonthlyWaitingChapterDTO[];
   retiredChapters: MonthlyRetiredChapterDTO[];
   upcomingCycles: MonthlyCycleInfo[];
   recentHistory: ReviewLogDTO[];
@@ -178,6 +201,9 @@ export interface LibraryChapterDTO {
   lastMonthlyReviewedAt: string | null;
   monthlyReviewCount: number;
   isPendingMonthly: boolean;
+  isMonthlyEligible: boolean;
+  solidifiedTopicCount: number;
+  remainingTopicCount: number;
   createdAt: string;
   topics: ChapterTopicMiniDTO[];
 }
@@ -199,6 +225,7 @@ export interface LibraryData {
     chapterCount: number;
     inProgressChapters: number;
     completedChapters: number;
+    monthlyReadyChapters: number;
     retiredChapters: number;
     topicCount: number;
     solidifiedTopics: number;
@@ -240,12 +267,29 @@ function compareTopicsFifo(a: QueueTopicDTO, b: QueueTopicDTO): number {
   return a.id.localeCompare(b.id);
 }
 
+function groupTopicEligibilityByChapter(
+  rows: Array<{ chapterId: string; stage: TopicStage; lastReviewedAt: Date | null }>,
+): Map<string, ChapterTopicEligibilityInput[]> {
+  const map = new Map<string, ChapterTopicEligibilityInput[]>();
+  for (const row of rows) {
+    const entry: ChapterTopicEligibilityInput = {
+      stage: row.stage,
+      lastReviewedAt: row.lastReviewedAt,
+    };
+    const list = map.get(row.chapterId);
+    if (list) list.push(entry);
+    else map.set(row.chapterId, [entry]);
+  }
+  return map;
+}
+
 /**
  * Releases any due Monthly Sunday chapter batches on or before `today` (since `user.createdDate`).
  * - Idempotent across concurrent requests via unique (user_id, cycle_key).
- * - Only considers chapters completed on or before the cycle's Monthly Sunday.
+ * - Only considers chapters marked completed whose topics have all solidified (0-topic chapters qualify immediately).
+ * - Requires completion on or before the cycle's Monthly Sunday and the last topic's 4th Sunday review strictly before it.
  * - Excludes any chapter already sitting pending in the monthly queue so duplicates never occur.
- * - Strict least-recently-reviewed FIFO ordering; new batches append behind unfinished cycles.
+ * - Strict least-recently-reviewed FIFO ordering (by qualification time for never-reviewed chapters).
  */
 export async function syncMonthlyCyclesForUser(user: UserRow, today: string): Promise<void> {
   const dueCycles = getMonthlyCyclesInRange(user.createdDate, today);
@@ -262,16 +306,35 @@ export async function syncMonthlyCyclesForUser(user: UserRow, today: string): Pr
   if (missing.length === 0) return;
 
   await db.transaction(async (tx) => {
-    const completedChapters = await tx
-      .select()
-      .from(chapters)
-      .where(and(eq(chapters.userId, user.id), eq(chapters.status, "completed")));
+    const [completedChapters, topicRows, pendingRows] = await Promise.all([
+      tx
+        .select()
+        .from(chapters)
+        .where(and(eq(chapters.userId, user.id), eq(chapters.status, "completed"))),
+      tx
+        .select({
+          chapterId: topics.chapterId,
+          stage: topics.stage,
+          lastReviewedAt: topics.lastReviewedAt,
+        })
+        .from(topics)
+        .where(eq(topics.userId, user.id)),
+      tx
+        .select({ chapterId: monthlyQueueItems.chapterId })
+        .from(monthlyQueueItems)
+        .where(and(eq(monthlyQueueItems.userId, user.id), eq(monthlyQueueItems.status, "pending"))),
+    ]);
 
-    const pendingRows = await tx
-      .select({ chapterId: monthlyQueueItems.chapterId })
-      .from(monthlyQueueItems)
-      .where(and(eq(monthlyQueueItems.userId, user.id), eq(monthlyQueueItems.status, "pending")));
-
+    const topicsByChapter = groupTopicEligibilityByChapter(topicRows);
+    const evaluatedCompleted = completedChapters.map((chapter) => ({
+      chapter,
+      eligibility: evaluateChapterMonthlyEligibility(
+        chapter,
+        topicsByChapter.get(chapter.id) ?? [],
+        user.timezone,
+        user.createdDate,
+      ),
+    }));
     const pendingIds = new Set(pendingRows.map((row) => row.chapterId));
 
     for (const cycle of missing) {
@@ -291,9 +354,12 @@ export async function syncMonthlyCyclesForUser(user: UserRow, today: string): Pr
       const createdCycle = inserted[0];
       if (!createdCycle) continue;
 
-      const eligible = completedChapters.filter(
-        (chapter) => (chapter.completedDate ?? user.createdDate) <= cycle.cycleDate,
-      );
+      const eligible = evaluatedCompleted
+        .filter((entry) => isChapterEligibleForCycle(entry.eligibility, cycle.cycleDate))
+        .map((entry) => ({
+          ...entry.chapter,
+          readyAt: entry.eligibility.readyAt,
+        }));
       const chosen = selectNextMonthlyBatch(eligible, pendingIds, user.monthlyBatchSize);
 
       if (chosen.length > 0) {
@@ -335,22 +401,54 @@ export async function pullNextMonthlyBatchEarly(
       return { ok: false, error: "No upcoming monthly cycle could be calculated." };
     }
 
-    const completedChapters = await tx
-      .select()
-      .from(chapters)
-      .where(and(eq(chapters.userId, user.id), eq(chapters.status, "completed")));
+    const [completedChapters, topicRows, pendingRows] = await Promise.all([
+      tx
+        .select()
+        .from(chapters)
+        .where(and(eq(chapters.userId, user.id), eq(chapters.status, "completed"))),
+      tx
+        .select({
+          chapterId: topics.chapterId,
+          stage: topics.stage,
+          lastReviewedAt: topics.lastReviewedAt,
+        })
+        .from(topics)
+        .where(eq(topics.userId, user.id)),
+      tx
+        .select({ chapterId: monthlyQueueItems.chapterId })
+        .from(monthlyQueueItems)
+        .where(and(eq(monthlyQueueItems.userId, user.id), eq(monthlyQueueItems.status, "pending"))),
+    ]);
 
-    const pendingRows = await tx
-      .select({ chapterId: monthlyQueueItems.chapterId })
-      .from(monthlyQueueItems)
-      .where(and(eq(monthlyQueueItems.userId, user.id), eq(monthlyQueueItems.status, "pending")));
+    const topicsByChapter = groupTopicEligibilityByChapter(topicRows);
     const pendingIds = new Set(pendingRows.map((row) => row.chapterId));
+    const eligibleChapters: Array<typeof chapters.$inferSelect & { readyAt: Date | null }> = [];
+    let waitingCount = 0;
 
-    const chosen = selectNextMonthlyBatch(completedChapters, pendingIds, user.monthlyBatchSize);
+    for (const chapter of completedChapters) {
+      const eligibility = evaluateChapterMonthlyEligibility(
+        chapter,
+        topicsByChapter.get(chapter.id) ?? [],
+        user.timezone,
+        user.createdDate,
+      );
+      if (eligibility.eligible) {
+        eligibleChapters.push({ ...chapter, readyAt: eligibility.readyAt });
+      } else if (!pendingIds.has(chapter.id)) {
+        waitingCount += 1;
+      }
+    }
+
+    const chosen = selectNextMonthlyBatch(eligibleChapters, pendingIds, user.monthlyBatchSize);
     if (chosen.length === 0) {
       return {
         ok: false,
-        error: "No completed chapters are waiting outside your active monthly queue.",
+        error:
+          waitingCount > 0
+            ? `${waitingCount} completed chapter${
+                waitingCount === 1 ? " is" : "s are"
+              } still finishing weekly topic revisions before entering monthly rotation.`
+            : "No completed chapters are waiting outside your active monthly queue.",
       };
     }
 
@@ -503,9 +601,20 @@ export async function getDashboardData(user: UserRow): Promise<DashboardData> {
   weeklyUpcoming.sort(compareTopicsFifo);
 
   const pendingMonthlyIds = new Set(pendingMonthlyRows.map((r) => r.chapterId));
-  const monthlyPool = chapterRows.filter(
-    (c) => c.status === "completed" && !pendingMonthlyIds.has(c.id),
-  ).length;
+  const eligibilityTopicsByChapter = groupTopicEligibilityByChapter(topicRows);
+  let monthlyPool = 0;
+  let monthlyWaiting = 0;
+  for (const chapter of chapterRows) {
+    if (chapter.status !== "completed" || pendingMonthlyIds.has(chapter.id)) continue;
+    const eligibility = evaluateChapterMonthlyEligibility(
+      chapter,
+      eligibilityTopicsByChapter.get(chapter.id) ?? [],
+      user.timezone,
+      user.createdDate,
+    );
+    if (eligibility.eligible) monthlyPool += 1;
+    else monthlyWaiting += 1;
+  }
   const releasedKeys = new Set(cycleRows.map((c) => c.cycleKey));
   const nextMonthlyCycle = getUpcomingMonthlyCycles(today, releasedKeys, 1)[0] ?? null;
   const isMonthlySundayToday =
@@ -526,6 +635,7 @@ export async function getDashboardData(user: UserRow): Promise<DashboardData> {
       totalTopicPending: day0Pending.length + day3Pending.length + weeklyPending.length,
       monthlyPending: pendingMonthlyRows.length,
       monthlyPool,
+      monthlyWaiting,
       completedToday: Number(todayLogsRes[0]?.value ?? 0),
       loggedToday,
       solidifiedTotal,
@@ -635,9 +745,58 @@ export async function getMonthlyPageData(user: UserRow): Promise<MonthlyPageData
     });
   }
 
-  const completedNotPending = sortChaptersForMonthlyFifo(
-    chapterRows.filter((c) => c.status === "completed" && !pendingChapterIds.has(c.id)),
-  );
+  const eligibilityTopicsByChapter = groupTopicEligibilityByChapter(topicRows);
+  const eligibleCandidates: Array<{
+    id: string;
+    lastMonthlyReviewedAt: Date | null;
+    completedAt: Date | null;
+    readyAt: Date | null;
+    readyDate: string | null;
+    createdAt: Date;
+    chapter: typeof chapters.$inferSelect;
+  }> = [];
+  const waitingEntries: Array<{
+    chapter: typeof chapters.$inferSelect;
+    totalTopics: number;
+    solidifiedTopics: number;
+    remainingTopics: number;
+  }> = [];
+
+  for (const chapter of chapterRows) {
+    if (chapter.status !== "completed" || pendingChapterIds.has(chapter.id)) continue;
+    const eligibility = evaluateChapterMonthlyEligibility(
+      chapter,
+      eligibilityTopicsByChapter.get(chapter.id) ?? [],
+      user.timezone,
+      user.createdDate,
+    );
+    if (eligibility.eligible) {
+      eligibleCandidates.push({
+        id: chapter.id,
+        lastMonthlyReviewedAt: chapter.lastMonthlyReviewedAt,
+        completedAt: chapter.completedAt,
+        readyAt: eligibility.readyAt,
+        readyDate: eligibility.readyDate,
+        createdAt: chapter.createdAt,
+        chapter,
+      });
+    } else {
+      waitingEntries.push({
+        chapter,
+        totalTopics: eligibility.totalTopics,
+        solidifiedTopics: eligibility.solidifiedTopics,
+        remainingTopics: eligibility.remainingTopics,
+      });
+    }
+  }
+
+  const completedNotPending = sortChaptersForMonthlyFifo(eligibleCandidates);
+  waitingEntries.sort((a, b) => {
+    const aTime = (a.chapter.completedAt ?? a.chapter.createdAt).getTime();
+    const bTime = (b.chapter.completedAt ?? b.chapter.createdAt).getTime();
+    if (aTime !== bTime) return aTime - bTime;
+    return a.chapter.id.localeCompare(b.chapter.id);
+  });
 
   const releasedKeys = new Set(cycleRows.map((c) => c.cycleKey));
   const neededCycles = Math.max(6, Math.ceil(completedNotPending.length / user.monthlyBatchSize) + 1);
@@ -645,7 +804,8 @@ export async function getMonthlyPageData(user: UserRow): Promise<MonthlyPageData
 
   const rotationPool: MonthlyPoolChapterDTO[] = [];
   for (let i = 0; i < completedNotPending.length; i += 1) {
-    const chapter = completedNotPending[i];
+    const entry = completedNotPending[i];
+    const chapter = entry.chapter;
     const subject = subjectMap.get(chapter.subjectId);
     if (!subject) continue;
     const cycleIndex = Math.floor(i / user.monthlyBatchSize);
@@ -655,6 +815,8 @@ export async function getMonthlyPageData(user: UserRow): Promise<MonthlyPageData
       chapterNotes: chapter.notes,
       completedDate: chapter.completedDate,
       completedAt: chapter.completedAt ? chapter.completedAt.toISOString() : null,
+      readyDate: entry.readyDate,
+      readyAt: entry.readyAt ? entry.readyAt.toISOString() : null,
       lastMonthlyReviewedAt: chapter.lastMonthlyReviewedAt
         ? chapter.lastMonthlyReviewedAt.toISOString()
         : null,
@@ -664,6 +826,28 @@ export async function getMonthlyPageData(user: UserRow): Promise<MonthlyPageData
       subjectColor: subject.color,
       queueRank: i + 1,
       projectedCycle: upcomingCycles[cycleIndex] ?? null,
+      topics: topicsByChapter.get(chapter.id) ?? [],
+    });
+  }
+
+  const waitingChapters: MonthlyWaitingChapterDTO[] = [];
+  for (const entry of waitingEntries) {
+    const { chapter } = entry;
+    const subject = subjectMap.get(chapter.subjectId);
+    if (!subject) continue;
+    waitingChapters.push({
+      chapterId: chapter.id,
+      chapterName: chapter.name,
+      chapterNotes: chapter.notes,
+      completedDate: chapter.completedDate,
+      completedAt: chapter.completedAt ? chapter.completedAt.toISOString() : null,
+      monthlyReviewCount: chapter.monthlyReviewCount,
+      subjectId: subject.id,
+      subjectName: subject.name,
+      subjectColor: subject.color,
+      totalTopics: entry.totalTopics,
+      solidifiedTopics: entry.solidifiedTopics,
+      remainingTopics: entry.remainingTopics,
       topics: topicsByChapter.get(chapter.id) ?? [],
     });
   }
@@ -694,6 +878,7 @@ export async function getMonthlyPageData(user: UserRow): Promise<MonthlyPageData
     monthlyBatchSize: user.monthlyBatchSize,
     pendingItems,
     rotationPool,
+    waitingChapters,
     retiredChapters,
     upcomingCycles: upcomingCycles.slice(0, 6),
     recentHistory: historyRows.map(toReviewLogDTO),
@@ -747,15 +932,29 @@ export async function getLibraryData(user: UserRow): Promise<LibraryData> {
     retired: 2,
   };
 
+  const eligibilityTopicsByChapter = groupTopicEligibilityByChapter(topicRows);
   const chaptersBySubject = new Map<string, LibraryChapterDTO[]>();
   let inProgressChapters = 0;
   let completedChapters = 0;
+  let monthlyReadyChapters = 0;
   let retiredChapters = 0;
 
   for (const c of chapterRows) {
+    const isPendingMonthly = pendingSet.has(c.id);
+    const eligibility = evaluateChapterMonthlyEligibility(
+      c,
+      eligibilityTopicsByChapter.get(c.id) ?? [],
+      user.timezone,
+      user.createdDate,
+    );
+
     if (c.status === "in_progress") inProgressChapters += 1;
-    else if (c.status === "completed") completedChapters += 1;
-    else retiredChapters += 1;
+    else if (c.status === "completed") {
+      completedChapters += 1;
+      if (eligibility.eligible || isPendingMonthly) monthlyReadyChapters += 1;
+    } else {
+      retiredChapters += 1;
+    }
 
     const list = chaptersBySubject.get(c.subjectId) ?? [];
     list.push({
@@ -769,7 +968,10 @@ export async function getLibraryData(user: UserRow): Promise<LibraryData> {
         ? c.lastMonthlyReviewedAt.toISOString()
         : null,
       monthlyReviewCount: c.monthlyReviewCount,
-      isPendingMonthly: pendingSet.has(c.id),
+      isPendingMonthly,
+      isMonthlyEligible: eligibility.eligible,
+      solidifiedTopicCount: eligibility.solidifiedTopics,
+      remainingTopicCount: eligibility.remainingTopics,
       createdAt: c.createdAt.toISOString(),
       topics: topicsByChapter.get(c.id) ?? [],
     });
@@ -800,6 +1002,7 @@ export async function getLibraryData(user: UserRow): Promise<LibraryData> {
       chapterCount: chapterRows.length,
       inProgressChapters,
       completedChapters,
+      monthlyReadyChapters,
       retiredChapters,
       topicCount: topicRows.length,
       solidifiedTopics,

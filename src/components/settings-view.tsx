@@ -273,10 +273,11 @@ export function SettingsView({ user }: { user: SafeUser }) {
           </li>
           <li>
             <strong className="text-ink">Monthly chapters (separate):</strong> Completed chapters
-            join a strict least-recently-reviewed FIFO pool while their existing topics finish
-            short-term passes independently. On the Sunday strictly closest to month-end, up to{" "}
-            <strong className="text-ink">{monthlyBatchSize}</strong> chapters (excluding any already
-            pending) append to the active monthly queue.
+            join a strict least-recently-reviewed FIFO pool once all of their topics finish their 4
+            Sunday revisions (solidified). Chapters with no logged topics qualify immediately when
+            marked completed. On the Sunday strictly closest to month-end, up to{" "}
+            <strong className="text-ink">{monthlyBatchSize}</strong> ready chapters (excluding any
+            already pending or solidified that same day) append to the active monthly queue.
           </li>
         </ul>
       </section>

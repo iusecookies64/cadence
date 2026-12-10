@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   chapters,
@@ -33,6 +33,7 @@ export async function POST(_request: Request, context: RouteContext) {
       .select({
         topic: topics,
         chapterName: chapters.name,
+        chapterStatus: chapters.status,
         subjectName: subjects.name,
       })
       .from(topics)
@@ -46,7 +47,7 @@ export async function POST(_request: Request, context: RouteContext) {
       return { status: 404 as const, error: "Topic not found." };
     }
 
-    const { topic, chapterName, subjectName } = match;
+    const { topic, chapterName, chapterStatus, subjectName } = match;
     if (topic.stage === "solidified") {
       return { status: 409 as const, error: "This topic is already solidified." };
     }
@@ -104,11 +105,28 @@ export async function POST(_request: Request, context: RouteContext) {
       })
       .returning({ id: reviewLogs.id });
 
+    let summary = transition.summary;
+    if (transition.nextStage === "solidified" && chapterStatus === "completed") {
+      const [remainingRes] = await tx
+        .select({ value: count() })
+        .from(topics)
+        .where(
+          and(
+            eq(topics.userId, auth.user.id),
+            eq(topics.chapterId, topic.chapterId),
+            ne(topics.stage, "solidified"),
+          ),
+        );
+      if (Number(remainingRes?.value ?? 0) === 0) {
+        summary = `Solidified — all topics in "${chapterName}" are done; chapter is now ready for monthly rotation.`;
+      }
+    }
+
     return {
       status: 200 as const,
       topic: updated,
       reviewLogId: log.id,
-      summary: transition.summary,
+      summary,
     };
   });
 

@@ -347,7 +347,9 @@ export function QueuesDashboard({ data }: { data: DashboardData }) {
           <p className="mt-0.5 text-[11px] text-monthly/85">
             {data.counts.monthlyPending > 0
               ? `chapter${data.counts.monthlyPending === 1 ? "" : "s"} in active batch`
-              : `${data.counts.monthlyPool} in rotation pool`}
+              : data.counts.monthlyWaiting > 0
+                ? `${data.counts.monthlyPool} ready · ${data.counts.monthlyWaiting} finishing weekly`
+                : `${data.counts.monthlyPool} in rotation pool`}
           </p>
         </Link>
       </div>
@@ -711,7 +713,11 @@ export function QueuesDashboard({ data }: { data: DashboardData }) {
                     : ""}
                   {" · "}
                   up to {data.monthlyBatchSize} chapters in FIFO order ({data.counts.monthlyPool}{" "}
-                  ready).
+                  ready
+                  {data.counts.monthlyWaiting > 0
+                    ? `, ${data.counts.monthlyWaiting} finishing weekly`
+                    : ""}
+                  ).
                 </>
               ) : (
                 <>Mark chapters completed in Library to enter strict FIFO monthly rotation.</>

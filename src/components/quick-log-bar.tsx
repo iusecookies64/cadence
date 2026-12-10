@@ -246,7 +246,7 @@ export function QuickLogBar({ today, subjects, chapters, onDataChanged }: QuickL
                     </optgroup>
                   )}
                   {completedChapters.length > 0 && (
-                    <optgroup label="Completed (in monthly rotation)">
+                    <optgroup label="Completed">
                       {completedChapters.map((chapter) => (
                         <option key={chapter.id} value={chapter.id}>
                           {chapter.name} ✓

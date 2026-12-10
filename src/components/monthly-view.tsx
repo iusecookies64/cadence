@@ -43,6 +43,7 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
     () => new Set(data.pendingItems.slice(0, 1).map((item) => item.queueItemId)),
   );
   const [expandedPool, setExpandedPool] = useState<Set<string>>(new Set());
+  const [expandedWaiting, setExpandedWaiting] = useState<Set<string>>(new Set());
   const [showRetired, setShowRetired] = useState(false);
   const [completingIds, setCompletingIds] = useState<Set<string>>(new Set());
   const [confirmPullOpen, setConfirmPullOpen] = useState(false);
@@ -194,7 +195,7 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
           </h1>
           <p className="max-w-xl text-sm text-ink-muted">
             Completed chapters enter rotation automatically on the Sunday closest to each
-            month-end, taking the{" "}
+            month-end once all of their topics finish 4 Sunday revisions, taking the{" "}
             <strong className="font-medium text-ink">{data.monthlyBatchSize}</strong>{" "}
             least-recently-reviewed chapters at a time.
           </p>
@@ -289,15 +290,19 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
                 ? `${Math.min(data.monthlyBatchSize, data.rotationPool.length)} chapter${
                     Math.min(data.monthlyBatchSize, data.rotationPool.length) === 1 ? "" : "s"
                   } will automatically queue on ${formatShortDate(nextCycle.cycleDate, true)}, or you can pull the next batch early above.`
-                : "Mark finished chapters as completed in your Library to start filling the monthly rotation queue."}
+                : data.waitingChapters.length > 0
+                  ? `${data.waitingChapters.length} completed chapter${
+                      data.waitingChapters.length === 1 ? " is" : "s are"
+                    } still finishing weekly topic revisions before entering the monthly rotation pool.`
+                  : "Mark finished chapters as completed in your Library to start filling the monthly rotation queue."}
             </p>
             {data.rotationPool.length === 0 && (
               <Link
-                href="/library"
+                href={data.waitingChapters.length > 0 ? "/" : "/library"}
                 className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-paper px-3.5 py-2 text-xs font-medium text-ink transition hover:bg-linen"
               >
                 <BookOpen className="h-3.5 w-3.5" />
-                Go to Library
+                {data.waitingChapters.length > 0 ? "Go to Topic Queues" : "Go to Library"}
               </Link>
             )}
           </div>
@@ -413,8 +418,8 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
           <div>
             <h2 className="text-sm font-semibold text-ink">Up Next in Rotation (FIFO Pool)</h2>
             <p className="text-xs text-ink-subtle">
-              Ordered oldest last-reviewed first (newly completed chapters enter at the front in
-              completion order).
+              Ordered oldest last-reviewed first (newly eligible chapters enter at the front in the
+              order they became ready).
             </p>
           </div>
           <span className="tabular-nums font-mono text-xs text-ink-subtle">
@@ -425,8 +430,10 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
         {data.rotationPool.length === 0 ? (
           <div className="px-5 py-6 text-xs text-ink-subtle">
             {visiblePending.length > 0
-              ? "Every completed chapter is currently in your Active Monthly Queue above."
-              : "No completed chapters in rotation yet."}
+              ? "Every eligible chapter is currently in your Active Monthly Queue above."
+              : data.waitingChapters.length > 0
+                ? "No chapters are ready for monthly rotation yet — the completed chapters below are still finishing their weekly topic revisions."
+                : "No completed chapters in rotation yet."}
           </div>
         ) : (
           <ul className="divide-y divide-line/70">
@@ -481,6 +488,9 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
                           </span>
                           {chapter.completedDate && (
                             <span>Finished {formatCompactDate(chapter.completedDate, true)}</span>
+                          )}
+                          {chapter.readyDate && chapter.readyDate !== chapter.completedDate && (
+                            <span>Ready {formatCompactDate(chapter.readyDate, true)}</span>
                           )}
                           <span>
                             {chapter.lastMonthlyReviewedAt
@@ -547,6 +557,153 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
         )}
       </section>
 
+      {/* Waiting on Weekly Revisions */}
+      {data.waitingChapters.length > 0 && (
+        <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/80 px-5 py-4">
+            <div className="flex items-start gap-3">
+              <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-day3" />
+              <div>
+                <h2 className="text-sm font-semibold text-ink">Waiting on Weekly Revisions</h2>
+                <p className="text-xs text-ink-subtle">
+                  Completed chapters stay held back here until every topic completes all 4 Sunday
+                  revisions.
+                </p>
+              </div>
+            </div>
+            <span className="tabular-nums rounded-full border border-day3-line bg-day3-soft px-2.5 py-0.5 font-mono text-xs font-medium text-day3">
+              {data.waitingChapters.length} waiting
+            </span>
+          </div>
+
+          <ul className="divide-y divide-line/70">
+            {data.waitingChapters.map((chapter) => {
+              const color = getSubjectColor(chapter.subjectColor);
+              const expanded = expandedWaiting.has(chapter.chapterId);
+              const isBusy = busyChapterId === chapter.chapterId;
+
+              return (
+                <li key={chapter.chapterId} className="px-4 py-3.5 sm:px-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleSet(setExpandedWaiting, chapter.chapterId)}
+                      className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
+                    >
+                      {expanded ? (
+                        <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-ink-subtle" />
+                      ) : (
+                        <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-ink-subtle" />
+                      )}
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-medium text-ink">
+                            {chapter.chapterName}
+                          </span>
+                          <span className="tabular-nums rounded-full border border-day3-line bg-day3-soft px-2 py-0.5 font-mono text-[10px] text-day3">
+                            {chapter.solidifiedTopics}/{chapter.totalTopics} solidified
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-ink-subtle">
+                          <span className="inline-flex items-center gap-1.5 text-ink-muted">
+                            <span className={cn("h-1.5 w-1.5 rounded-full", color.dot)} />
+                            {chapter.subjectName}
+                          </span>
+                          <span>
+                            {chapter.remainingTopics} topic
+                            {chapter.remainingTopics === 1 ? "" : "s"} left
+                          </span>
+                          {chapter.completedDate && (
+                            <span>Finished {formatCompactDate(chapter.completedDate, true)}</span>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          updateChapterStatus(
+                            chapter.chapterId,
+                            "in_progress",
+                            `Moved "${chapter.chapterName}" back to in progress.`,
+                          )
+                        }
+                        title="Reopen as in progress"
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-ink-subtle transition hover:bg-linen hover:text-ink disabled:opacity-50"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        Reopen
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          updateChapterStatus(
+                            chapter.chapterId,
+                            "retired",
+                            `Retired "${chapter.chapterName}" from monthly rotation.`,
+                          )
+                        }
+                        title="Pause/retire from monthly rotation"
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-ink-subtle transition hover:bg-linen hover:text-ink disabled:opacity-50"
+                      >
+                        <Archive className="h-3 w-3" />
+                        Retire
+                      </button>
+                    </div>
+                  </div>
+
+                  {expanded && (
+                    <div className="mt-2.5 ml-6 space-y-2 rounded-xl border border-line bg-paper/55 px-3.5 py-2.5">
+                      {chapter.chapterNotes && (
+                        <p className="whitespace-pre-wrap text-xs leading-relaxed text-ink-muted">
+                          {chapter.chapterNotes}
+                        </p>
+                      )}
+                      <ul className="space-y-1 text-xs">
+                        {chapter.topics.map((topic) => (
+                          <li
+                            key={topic.id}
+                            className="flex flex-wrap items-baseline justify-between gap-2"
+                          >
+                            <span
+                              className={
+                                topic.stage === "solidified" ? "text-ink-subtle" : "text-ink"
+                              }
+                            >
+                              <span className="mr-2 text-ink-subtle">•</span>
+                              {topic.title}
+                            </span>
+                            <span
+                              className={cn(
+                                "font-mono text-[10px]",
+                                topic.stage === "solidified"
+                                  ? "text-ink-subtle"
+                                  : topic.stage === "weekly"
+                                    ? "text-weekly"
+                                    : topic.stage === "day3"
+                                      ? "text-day3"
+                                      : "text-day0",
+                              )}
+                            >
+                              {STAGE_LABEL[topic.stage] ?? topic.stage}
+                              {topic.stage === "weekly" ? ` ${topic.weeklyCompletedCount}/4` : ""}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       {/* Retired Chapters */}
       {data.retiredChapters.length > 0 && (
         <section className="overflow-hidden rounded-2xl border border-line bg-card/80">
@@ -594,7 +751,7 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
                         updateChapterStatus(
                           chapter.chapterId,
                           "completed",
-                          `Restored "${chapter.chapterName}" to monthly rotation.`,
+                          `Restored "${chapter.chapterName}" as completed.`,
                         )
                       }
                       className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs font-medium text-ink transition hover:border-line-strong disabled:opacity-50"

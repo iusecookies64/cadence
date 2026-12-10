@@ -228,8 +228,12 @@ export function LibraryView({ data }: { data: LibraryData }) {
       const message =
         status === "completed"
           ? chapter.status === "retired"
-            ? `Restored "${chapter.name}" to monthly FIFO rotation.`
-            : `"${chapter.name}" completed — queued for the next Monthly Sunday.`
+            ? chapter.remainingTopicCount === 0
+              ? `Restored "${chapter.name}" to monthly FIFO rotation.`
+              : `Restored "${chapter.name}" — will enter monthly rotation once its ${chapter.remainingTopicCount} remaining topic${chapter.remainingTopicCount === 1 ? "" : "s"} finish weekly revisions.`
+            : chapter.remainingTopicCount === 0
+              ? `"${chapter.name}" completed — ready for the next Monthly Sunday.`
+              : `"${chapter.name}" completed — will enter monthly rotation once its ${chapter.remainingTopicCount} remaining topic${chapter.remainingTopicCount === 1 ? "" : "s"} finish weekly revisions.`
           : status === "retired"
             ? `Retired "${chapter.name}" from monthly rotation.`
             : `Reopened "${chapter.name}" as in progress.`;
@@ -325,7 +329,7 @@ export function LibraryView({ data }: { data: LibraryData }) {
           </h1>
           <p className="text-xs text-ink-muted">
             {data.stats.subjectCount} subjects · {data.stats.chapterCount} chapters (
-            {data.stats.completedChapters} in monthly rotation) · {data.stats.topicCount} topics
+            {data.stats.monthlyReadyChapters} in monthly rotation) · {data.stats.topicCount} topics
           </p>
         </div>
 
@@ -703,9 +707,18 @@ export function LibraryView({ data }: { data: LibraryData }) {
                                       <span className="rounded-full border border-monthly-line bg-monthly-soft px-2 py-0.5 text-[10px] font-medium text-monthly">
                                         In active monthly queue
                                       </span>
-                                    ) : chapter.status === "completed" ? (
+                                    ) : chapter.status === "completed" &&
+                                      chapter.isMonthlyEligible ? (
                                       <span className="rounded-full border border-weekly-line bg-weekly-soft px-2 py-0.5 text-[10px] font-medium text-weekly">
                                         Monthly rotation
+                                      </span>
+                                    ) : chapter.status === "completed" ? (
+                                      <span
+                                        title="Enters monthly FIFO rotation automatically once all topics complete 4 Sunday revisions."
+                                        className="rounded-full border border-day3-line bg-day3-soft px-2 py-0.5 text-[10px] font-medium text-day3"
+                                      >
+                                        Waiting on weekly ({chapter.solidifiedTopicCount}/
+                                        {chapter.topics.length})
                                       </span>
                                     ) : chapter.status === "retired" ? (
                                       <span className="rounded-full border border-line bg-paper px-2 py-0.5 text-[10px] font-medium text-ink-subtle">
@@ -757,7 +770,7 @@ export function LibraryView({ data }: { data: LibraryData }) {
                                         type="button"
                                         disabled={isBusy}
                                         onClick={() => handleChapterStatus(chapter, "completed")}
-                                        title="Enters monthly FIFO rotation on the next Monthly Sunday; pending topic reviews continue independently."
+                                        title="Marks this chapter finished. Enters monthly FIFO rotation once all of its topics finish 4 Sunday revisions."
                                         className="inline-flex items-center gap-1.5 rounded-lg border border-weekly-line bg-weekly-soft px-2.5 py-1.5 text-xs font-medium text-weekly transition hover:bg-weekly-soft-hover disabled:opacity-50"
                                       >
                                         <CheckCircle2 className="h-3.5 w-3.5" />

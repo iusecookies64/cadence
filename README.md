@@ -7,7 +7,7 @@ A Vercel-ready Next.js + PostgreSQL (Drizzle ORM) web app for tracking daily stu
 - **Same-Day Queue**: Newly logged topics enter on their learned date and stay until checked off.
 - **3-Day Queue**: After Same-Day is completed, topics schedule for `learnedDate + 3 days` (with at least a 1-day buffer if Same-Day was checked off late). New items append behind pending revisions.
 - **Sunday (Weekly) Queue**: Enters on the first Sunday strictly after the 3-day pass (avoiding duplicate same-day reviews when Day +3 falls on Sunday). Stays queued until completed, graduating to **Solidified** after **4 completed Sunday revisions**.
-- **Monthly Chapter Queue (separate)**: Full chapters marked **Completed** enter a strict least-recently-reviewed (FIFO) rotation pool while their remaining topic reviews finish independently. On the Sunday nearest the end of each month (never a tie; may land in the first 1–3 days of the next month), up to `N` chapters (default `5`, editable in Settings) not already pending are appended to the Active Monthly Queue.
+- **Monthly Chapter Queue (separate)**: Full chapters marked **Completed** enter a strict least-recently-reviewed (FIFO) rotation pool once all of their topics finish their **4 Sunday revisions** (**Solidified**); completed chapters with 0 logged topics qualify immediately. On the Sunday nearest the end of each month (never a tie; may land in the first 1–3 days of the next month), up to `N` ready chapters (default `5`, editable in Settings) not already pending—and whose final Sunday topic revision completed strictly prior to that Monthly Sunday—are appended to the Active Monthly Queue.
 
 ## Local Development
 

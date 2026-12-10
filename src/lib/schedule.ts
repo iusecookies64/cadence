@@ -1,6 +1,29 @@
 export const WEEKLY_TARGET_REVIEWS = 4;
 
 export type SchedulableTopicStage = "day0" | "day3" | "weekly" | "solidified";
+export type SchedulableChapterStatus = "in_progress" | "completed" | "retired";
+
+export interface ChapterEligibilityInput {
+  status: SchedulableChapterStatus;
+  completedDate: string | null;
+  completedAt: Date | string | null;
+  createdAt: Date | string;
+}
+
+export interface ChapterTopicEligibilityInput {
+  stage: SchedulableTopicStage;
+  lastReviewedAt: Date | string | null;
+}
+
+export interface ChapterMonthlyEligibility {
+  eligible: boolean;
+  totalTopics: number;
+  solidifiedTopics: number;
+  remainingTopics: number;
+  readyAt: Date | null;
+  readyDate: string | null;
+  latestTopicSolidifiedDate: string | null;
+}
 
 export interface MonthlyCycleInfo {
   cycleKey: string; // YYYY-MM (the calendar month represented by this cycle)
@@ -32,6 +55,7 @@ export interface FifoChapterCandidate {
   id: string;
   lastMonthlyReviewedAt: Date | string | null;
   completedAt: Date | string | null;
+  readyAt?: Date | string | null;
   createdAt: Date | string;
 }
 
@@ -323,16 +347,105 @@ export function getUpcomingMonthlyCycles(
   return upcoming;
 }
 
-function toEpochMs(value: Date | string | null): number | null {
-  if (value === null) return null;
-  return value instanceof Date ? value.getTime() : new Date(value).getTime();
+function toValidDate(value: Date | string | null | undefined): Date | null {
+  if (value === null || value === undefined) return null;
+  const parsed = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function toEpochMs(value: Date | string | null | undefined): number | null {
+  const parsed = toValidDate(value);
+  return parsed ? parsed.getTime() : null;
 }
 
 /**
- * Strict least-recently-reviewed FIFO ordering for completed chapters:
+ * Evaluates whether a chapter qualifies for Monthly FIFO rotation.
+ * A chapter is eligible once it is marked `completed` and has no unsolidified
+ * topics remaining (completed chapters with 0 logged topics qualify immediately).
+ *
+ * When eligible, `readyAt` is max(completedAt, latest topic lastReviewedAt) —
+ * the exact instant both completion conditions were satisfied.
+ */
+export function evaluateChapterMonthlyEligibility(
+  chapter: ChapterEligibilityInput,
+  chapterTopics: readonly ChapterTopicEligibilityInput[],
+  timeZone: string,
+  fallbackDate: string,
+): ChapterMonthlyEligibility {
+  const totalTopics = chapterTopics.length;
+  let solidifiedTopics = 0;
+  let latestTopicAt: Date | null = null;
+
+  for (const topic of chapterTopics) {
+    if (topic.stage === "solidified") {
+      solidifiedTopics += 1;
+      const reviewedAt = toValidDate(topic.lastReviewedAt);
+      if (reviewedAt && (!latestTopicAt || reviewedAt.getTime() > latestTopicAt.getTime())) {
+        latestTopicAt = reviewedAt;
+      }
+    }
+  }
+
+  const remainingTopics = totalTopics - solidifiedTopics;
+  if (chapter.status !== "completed" || remainingTopics > 0) {
+    return {
+      eligible: false,
+      totalTopics,
+      solidifiedTopics,
+      remainingTopics,
+      readyAt: null,
+      readyDate: null,
+      latestTopicSolidifiedDate: null,
+    };
+  }
+
+  const completedAt =
+    toValidDate(chapter.completedAt) ?? toValidDate(chapter.createdAt) ?? new Date(0);
+  const readyAt =
+    latestTopicAt && latestTopicAt.getTime() > completedAt.getTime() ? latestTopicAt : completedAt;
+  const completedDate = chapter.completedDate ?? fallbackDate;
+  const latestTopicSolidifiedDate = latestTopicAt
+    ? getTodayInTimezone(timeZone, latestTopicAt)
+    : null;
+  const readyDate = latestTopicSolidifiedDate
+    ? maxDate(completedDate, latestTopicSolidifiedDate)
+    : completedDate;
+
+  return {
+    eligible: true,
+    totalTopics,
+    solidifiedTopics,
+    remainingTopics: 0,
+    readyAt,
+    readyDate,
+    latestTopicSolidifiedDate,
+  };
+}
+
+/**
+ * Determines whether an eligible chapter can be dropped into the automatic batch
+ * for `cycleDate`. Requires the chapter to be ready on or before `cycleDate`,
+ * and—when topics exist with recorded final reviews—strictly before `cycleDate`
+ * so a topic's 4th Sunday revision and its chapter's monthly review never occur
+ * on the same day.
+ */
+export function isChapterEligibleForCycle(
+  eligibility: ChapterMonthlyEligibility,
+  cycleDate: string,
+): boolean {
+  if (!eligibility.eligible || !eligibility.readyDate) return false;
+  if (eligibility.readyDate > cycleDate) return false;
+  if (eligibility.latestTopicSolidifiedDate && eligibility.latestTopicSolidifiedDate >= cycleDate) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Strict least-recently-reviewed FIFO ordering for eligible completed chapters:
  * 1. Never-reviewed chapters first
  * 2. Oldest lastMonthlyReviewedAt first
- * 3. Earlier completedAt first
+ * 3. Earlier readyAt (falling back to completedAt) first
  * 4. Earlier createdAt first
  * 5. Stable lexical id tie-break
  */
@@ -344,9 +457,9 @@ export function sortChaptersForMonthlyFifo<T extends FifoChapterCandidate>(chapt
     if (aRev !== null && bRev === null) return 1;
     if (aRev !== null && bRev !== null && aRev !== bRev) return aRev - bRev;
 
-    const aComp = toEpochMs(a.completedAt) ?? toEpochMs(a.createdAt) ?? 0;
-    const bComp = toEpochMs(b.completedAt) ?? toEpochMs(b.createdAt) ?? 0;
-    if (aComp !== bComp) return aComp - bComp;
+    const aReady = toEpochMs(a.readyAt) ?? toEpochMs(a.completedAt) ?? toEpochMs(a.createdAt) ?? 0;
+    const bReady = toEpochMs(b.readyAt) ?? toEpochMs(b.completedAt) ?? toEpochMs(b.createdAt) ?? 0;
+    if (aReady !== bReady) return aReady - bReady;
 
     const aCreated = toEpochMs(a.createdAt) ?? 0;
     const bCreated = toEpochMs(b.createdAt) ?? 0;
