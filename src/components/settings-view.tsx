@@ -2,9 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { Check, Globe, Lock } from "lucide-react";
+import { Check, Globe, Lock, Monitor, Moon, Sun } from "lucide-react";
 import type { SafeUser } from "@/lib/auth";
 import { formatCompactDate } from "@/lib/schedule";
+import { cn } from "@/lib/utils";
+import { useTheme, type ThemeMode } from "./theme-provider";
 import { useToast } from "./toast-provider";
 
 const FALLBACK_TIMEZONES = [
@@ -26,6 +28,7 @@ const FALLBACK_TIMEZONES = [
 export function SettingsView({ user }: { user: SafeUser }) {
   const router = useRouter();
   const { showToast } = useToast();
+  const { theme, mounted, setTheme } = useTheme();
 
   const [monthlyBatchSize, setMonthlyBatchSize] = useState(user.monthlyBatchSize);
   const [timezone, setTimezone] = useState(user.timezone);
@@ -131,6 +134,49 @@ export function SettingsView({ user }: { user: SafeUser }) {
         </p>
       </header>
 
+      {/* Appearance */}
+      <section className="space-y-4 rounded-2xl border border-line bg-card p-6 shadow-xs">
+        <div>
+          <h2 className="text-sm font-semibold text-ink">Appearance</h2>
+          <p className="mt-0.5 text-xs text-ink-subtle">
+            Choose a light or dark notebook theme, or match your system preference.
+          </p>
+        </div>
+
+        <div
+          role="radiogroup"
+          aria-label="Color theme"
+          className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-line bg-linen/80 p-1"
+        >
+          {(
+            [
+              { id: "light", label: "Light", icon: Sun },
+              { id: "dark", label: "Dark", icon: Moon },
+              { id: "system", label: "System", icon: Monitor },
+            ] as Array<{ id: ThemeMode; label: string; icon: typeof Sun }>
+          ).map((option) => {
+            const Icon = option.icon;
+            const active = mounted && theme === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setTheme(option.id)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition",
+                  active ? "bg-card text-ink shadow-xs" : "text-ink-muted hover:text-ink",
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       {/* Preferences form */}
       <form
         onSubmit={handleSavePrefs}
@@ -200,7 +246,7 @@ export function SettingsView({ user }: { user: SafeUser }) {
         <button
           type="submit"
           disabled={savingPrefs}
-          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-ink px-4 text-xs font-medium text-paper transition hover:bg-[#2E2C27] disabled:opacity-55"
+          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-ink px-4 text-xs font-medium text-paper transition hover:bg-ink-hover disabled:opacity-55"
         >
           <Check className="h-3.5 w-3.5" />
           {savingPrefs ? "Saving..." : "Save preferences"}

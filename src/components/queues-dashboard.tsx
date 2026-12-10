@@ -685,7 +685,7 @@ export function QueuesDashboard({ data }: { data: DashboardData }) {
       {/* Separate Monthly Chapters Banner */}
       <aside className="flex flex-col justify-between gap-4 rounded-2xl border border-monthly-line bg-monthly-soft/50 p-5 sm:flex-row sm:items-center">
         <div className="flex items-start gap-3.5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-monthly text-white">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-monthly-solid text-white">
             <Repeat2 className="h-5 w-5" />
           </div>
           <div className="space-y-0.5">
@@ -721,7 +721,7 @@ export function QueuesDashboard({ data }: { data: DashboardData }) {
         </div>
         <Link
           href="/monthly"
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-monthly px-4 py-2.5 text-xs font-medium text-white transition hover:bg-[#2B346B]"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-monthly-solid px-4 py-2.5 text-xs font-medium text-white transition hover:bg-monthly-solid-hover"
         >
           Open monthly queue
           <ArrowRight className="h-3.5 w-3.5" />

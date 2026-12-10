@@ -4,9 +4,6 @@ export interface SubjectColorStyle {
   key: SubjectColorKey;
   label: string;
   dot: string;
-  bg: string;
-  text: string;
-  border: string;
   swatch: string;
 }
 
@@ -14,73 +11,49 @@ export const SUBJECT_COLORS: SubjectColorStyle[] = [
   {
     key: "forest",
     label: "Forest",
-    dot: "bg-[#1F6A52]",
-    bg: "bg-[#ECF6F2]",
-    text: "text-[#195642]",
-    border: "border-[#C4E1D6]",
+    dot: "bg-[#1F6A52] dark:bg-[#52BA96]",
     swatch: "#1F6A52",
   },
   {
     key: "sienna",
     label: "Sienna",
-    dot: "bg-[#B5442A]",
-    bg: "bg-[#FDF1EC]",
-    text: "text-[#92351F]",
-    border: "border-[#F2CFC2]",
+    dot: "bg-[#B5442A] dark:bg-[#EA7F64]",
     swatch: "#B5442A",
   },
   {
     key: "indigo",
     label: "Indigo",
-    dot: "bg-[#374285]",
-    bg: "bg-[#EEF0FA]",
-    text: "text-[#2A336A]",
-    border: "border-[#CBD1ED]",
+    dot: "bg-[#374285] dark:bg-[#8E9CF2]",
     swatch: "#374285",
   },
   {
     key: "ochre",
     label: "Ochre",
-    dot: "bg-[#B4690E]",
-    bg: "bg-[#FEF6E7]",
-    text: "text-[#8C5009]",
-    border: "border-[#F1DDB7]",
+    dot: "bg-[#B4690E] dark:bg-[#F0B44F]",
     swatch: "#B4690E",
   },
   {
     key: "plum",
     label: "Plum",
-    dot: "bg-[#7A3563]",
-    bg: "bg-[#F8EEF4]",
-    text: "text-[#61284E]",
-    border: "border-[#E6C7DB]",
+    dot: "bg-[#7A3563] dark:bg-[#CC78B0]",
     swatch: "#7A3563",
   },
   {
     key: "teal",
     label: "Teal",
-    dot: "bg-[#196774]",
-    bg: "bg-[#EAF5F7]",
-    text: "text-[#13505B]",
-    border: "border-[#C0DFE5]",
+    dot: "bg-[#196774] dark:bg-[#52B4C4]",
     swatch: "#196774",
   },
   {
     key: "slate",
     label: "Slate",
-    dot: "bg-[#4A5568]",
-    bg: "bg-[#F0F2F5]",
-    text: "text-[#363F4F]",
-    border: "border-[#D2D7E0]",
+    dot: "bg-[#4A5568] dark:bg-[#9AA6BA]",
     swatch: "#4A5568",
   },
   {
     key: "rose",
     label: "Rose",
-    dot: "bg-[#9F364B]",
-    bg: "bg-[#FBEEF1]",
-    text: "text-[#7E293A]",
-    border: "border-[#ECC9D1]",
+    dot: "bg-[#9F364B] dark:bg-[#E3748A]",
     swatch: "#9F364B",
   },
 ];

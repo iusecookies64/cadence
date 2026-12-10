@@ -12,6 +12,7 @@ import {
   Settings,
 } from "lucide-react";
 import { BrandMark } from "./brand-mark";
+import { ThemeToggle } from "./theme-toggle";
 import { cn } from "@/lib/utils";
 import type { SidebarCounts } from "@/lib/queries";
 
@@ -39,7 +40,7 @@ export function AppShell({ username, counts, children }: AppShellProps) {
       label: "Monthly",
       icon: Repeat2,
       badge: counts.monthlyPending,
-      badgeTone: "bg-monthly text-white",
+      badgeTone: "bg-monthly-solid text-white",
     },
     {
       href: "/library",
@@ -140,16 +141,19 @@ export function AppShell({ username, counts, children }: AppShellProps) {
                 <p className="text-[11px] text-ink-subtle">Personal log</p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              disabled={signingOut}
-              title="Sign out"
-              aria-label="Sign out"
-              className="rounded-lg p-2 text-ink-subtle transition hover:bg-card hover:text-ink disabled:opacity-50"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
+            <div className="flex shrink-0 items-center gap-0.5">
+              <ThemeToggle />
+              <button
+                type="button"
+                onClick={handleSignOut}
+                disabled={signingOut}
+                title="Sign out"
+                aria-label="Sign out"
+                className="rounded-lg p-2 text-ink-subtle transition hover:bg-card hover:text-ink disabled:opacity-50"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
       </aside>
@@ -162,8 +166,9 @@ export function AppShell({ username, counts, children }: AppShellProps) {
             Cadence
           </span>
         </Link>
-        <div className="flex items-center gap-2">
-          <span className="max-w-[120px] truncate text-xs text-ink-muted">{username}</span>
+        <div className="flex items-center gap-1">
+          <span className="mr-1 max-w-[120px] truncate text-xs text-ink-muted">{username}</span>
+          <ThemeToggle className="p-1.5" />
           <button
             type="button"
             onClick={handleSignOut}

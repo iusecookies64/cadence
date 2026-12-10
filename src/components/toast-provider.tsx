@@ -99,7 +99,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               "animate-toast-in pointer-events-auto flex max-w-md items-center gap-3 rounded-xl border px-4 py-2.5 text-sm shadow-lg shadow-black/10",
               toast.tone === "error"
                 ? "border-[#6E261B] bg-[#3E1610] text-[#FDECE9]"
-                : "border-[#34312B] bg-[#1F1D19] text-[#F9F7F2]",
+                : "border-popover-line bg-popover text-popover-ink",
             )}
           >
             <span className="leading-snug">{toast.message}</span>

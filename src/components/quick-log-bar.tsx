@@ -321,7 +321,7 @@ export function QuickLogBar({ today, subjects, chapters, onDataChanged }: QuickL
                 type="button"
                 disabled={creatingSubject || !newSubjectName.trim()}
                 onClick={handleCreateSubject}
-                className="inline-flex h-9 items-center gap-1 rounded-lg bg-ink px-3 text-xs font-medium text-paper transition hover:bg-[#2E2C27] disabled:opacity-50"
+                className="inline-flex h-9 items-center gap-1 rounded-lg bg-ink px-3 text-xs font-medium text-paper transition hover:bg-ink-hover disabled:opacity-50"
               >
                 <Check className="h-3.5 w-3.5" />
                 Add
@@ -363,7 +363,7 @@ export function QuickLogBar({ today, subjects, chapters, onDataChanged }: QuickL
                 type="button"
                 disabled={creatingChapter || !newChapterName.trim()}
                 onClick={handleCreateChapter}
-                className="inline-flex h-9 items-center gap-1 rounded-lg bg-ink px-3 text-xs font-medium text-paper transition hover:bg-[#2E2C27] disabled:opacity-50"
+                className="inline-flex h-9 items-center gap-1 rounded-lg bg-ink px-3 text-xs font-medium text-paper transition hover:bg-ink-hover disabled:opacity-50"
               >
                 <Check className="h-3.5 w-3.5" />
                 Add
@@ -398,7 +398,7 @@ export function QuickLogBar({ today, subjects, chapters, onDataChanged }: QuickL
           <button
             type="submit"
             disabled={submitting || !title.trim() || !selectedChapterId}
-            className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-ink px-5 text-sm font-medium text-paper transition hover:bg-[#2E2C27] disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-ink px-5 text-sm font-medium text-paper transition hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Plus className="h-4 w-4" />
             {submitting ? "Logging..." : "Log topic"}

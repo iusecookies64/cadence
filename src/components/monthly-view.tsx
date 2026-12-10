@@ -215,7 +215,7 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
                 disabled={pulling}
                 aria-describedby="pull-batch-tooltip"
                 onClick={() => setConfirmPullOpen(true)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-monthly px-3.5 text-xs font-medium text-white transition hover:bg-[#2B346B] disabled:opacity-55"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-monthly-solid px-3.5 text-xs font-medium text-white transition hover:bg-monthly-solid-hover disabled:opacity-55"
               >
                 <FastForward className="h-3.5 w-3.5" />
                 {pulling ? "Pulling..." : `Pull ${nextCycle.shortLabel} (${pullCount})`}
@@ -223,7 +223,7 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
               <div
                 id="pull-batch-tooltip"
                 role="tooltip"
-                className="pointer-events-none invisible absolute top-full left-0 z-20 mt-2 w-64 rounded-xl border border-[#34312B] bg-[#1F1D19] px-3 py-2 text-[11px] leading-relaxed text-[#F9F7F2] opacity-0 shadow-lg shadow-black/15 transition duration-150 group-focus-within/pull:visible group-focus-within/pull:opacity-100 group-hover/pull:visible group-hover/pull:opacity-100 sm:right-0 sm:left-auto"
+                className="pointer-events-none invisible absolute top-full left-0 z-20 mt-2 w-64 rounded-xl border border-popover-line bg-popover px-3 py-2 text-[11px] leading-relaxed text-popover-ink opacity-0 shadow-lg shadow-black/25 transition duration-150 group-focus-within/pull:visible group-focus-within/pull:opacity-100 group-hover/pull:visible group-hover/pull:opacity-100 sm:right-0 sm:left-auto"
               >
                 Start the {nextCycle.label} batch early instead of waiting for{" "}
                 {formatShortDate(nextCycle.cycleDate, true)}. It won&apos;t drop a duplicate on that
@@ -356,7 +356,7 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
                     <button
                       type="button"
                       onClick={() => handleMarkRevised(item)}
-                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-monthly px-3.5 py-2 text-xs font-medium text-white transition hover:bg-[#2B346B]"
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-monthly-solid px-3.5 py-2 text-xs font-medium text-white transition hover:bg-monthly-solid-hover"
                     >
                       <Check className="h-3.5 w-3.5" />
                       Mark revised
@@ -639,7 +639,7 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
       {/* Confirm Early Pull Dialog */}
       {confirmPullOpen && nextCycle && nextBatchPreview.length > 0 && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[1px] dark:bg-black/65"
           onClick={() => {
             if (!pulling) setConfirmPullOpen(false);
           }}
@@ -721,7 +721,7 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
                 disabled={pulling}
                 autoFocus
                 onClick={handlePullEarly}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-monthly px-4 text-xs font-medium text-white transition hover:bg-[#2B346B] disabled:opacity-55"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-monthly-solid px-4 text-xs font-medium text-white transition hover:bg-monthly-solid-hover disabled:opacity-55"
               >
                 <FastForward className="h-3.5 w-3.5" />
                 {pulling

@@ -332,7 +332,7 @@ export function LibraryView({ data }: { data: LibraryData }) {
         <button
           type="button"
           onClick={() => setShowNewSubject((prev) => !prev)}
-          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-ink px-4 text-xs font-medium text-paper transition hover:bg-[#2E2C27]"
+          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-ink px-4 text-xs font-medium text-paper transition hover:bg-ink-hover"
         >
           <Plus className="h-4 w-4" />
           New subject
@@ -377,7 +377,7 @@ export function LibraryView({ data }: { data: LibraryData }) {
             <button
               type="submit"
               disabled={creatingSubject || !newSubjectName.trim()}
-              className="h-10 rounded-xl bg-ink px-4 text-xs font-medium text-paper transition hover:bg-[#2E2C27] disabled:opacity-50"
+              className="h-10 rounded-xl bg-ink px-4 text-xs font-medium text-paper transition hover:bg-ink-hover disabled:opacity-50"
             >
               {creatingSubject ? "Creating..." : "Create"}
             </button>
@@ -758,7 +758,7 @@ export function LibraryView({ data }: { data: LibraryData }) {
                                         disabled={isBusy}
                                         onClick={() => handleChapterStatus(chapter, "completed")}
                                         title="Enters monthly FIFO rotation on the next Monthly Sunday; pending topic reviews continue independently."
-                                        className="inline-flex items-center gap-1.5 rounded-lg border border-weekly-line bg-weekly-soft px-2.5 py-1.5 text-xs font-medium text-weekly transition hover:bg-[#DDF0E8] disabled:opacity-50"
+                                        className="inline-flex items-center gap-1.5 rounded-lg border border-weekly-line bg-weekly-soft px-2.5 py-1.5 text-xs font-medium text-weekly transition hover:bg-weekly-soft-hover disabled:opacity-50"
                                       >
                                         <CheckCircle2 className="h-3.5 w-3.5" />
                                         Mark completed

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ArrowRight } from "lucide-react";
 import { BrandMark } from "./brand-mark";
+import { ThemeToggle } from "./theme-toggle";
 
 interface AuthFormProps {
   mode: "signin" | "signup";
@@ -129,7 +130,10 @@ export function AuthForm({ mode }: AuthFormProps) {
       </div>
 
       {/* Right form column */}
-      <div className="flex flex-col items-center justify-center px-5 py-12 sm:px-8">
+      <div className="relative flex flex-col items-center justify-center px-5 py-12 sm:px-8">
+        <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
+          <ThemeToggle className="border border-line bg-card/80 shadow-xs hover:bg-card" />
+        </div>
         <div className="w-full max-w-sm space-y-7">
           <div className="flex items-center gap-3 lg:hidden">
             <BrandMark className="h-10 w-10 shrink-0" />
@@ -213,7 +217,7 @@ export function AuthForm({ mode }: AuthFormProps) {
             <button
               type="submit"
               disabled={submitting}
-              className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-paper transition hover:bg-[#2E2C27] disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-paper transition hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting
                 ? isSignUp

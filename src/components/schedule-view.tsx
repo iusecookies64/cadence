@@ -158,7 +158,7 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
 
                   <div className="space-y-1">
                     {info?.monthlyCycle && (
-                      <span className="block truncate rounded bg-monthly px-1 py-0.5 font-mono text-[9px] font-medium leading-none text-white">
+                      <span className="block truncate rounded bg-monthly-solid px-1 py-0.5 font-mono text-[9px] font-medium leading-none text-white">
                         {info.monthlyCycle.shortLabel.split(" ")[0]} batch
                       </span>
                     )}
@@ -208,7 +208,7 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
               Sunday weekly
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-4 rounded bg-monthly" />
+              <span className="inline-block h-2.5 w-4 rounded bg-monthly-solid" />
               Monthly chapter drop
             </span>
           </div>
@@ -227,7 +227,7 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
             {activeDay?.monthlyCycle && (
               <Link
                 href="/monthly"
-                className="mt-3 flex items-center gap-2.5 rounded-xl border border-monthly-line bg-monthly-soft px-3.5 py-2.5 text-xs text-monthly transition hover:bg-[#E4E8F7]"
+                className="mt-3 flex items-center gap-2.5 rounded-xl border border-monthly-line bg-monthly-soft px-3.5 py-2.5 text-xs text-monthly transition hover:bg-monthly-soft-hover"
               >
                 <Repeat2 className="h-4 w-4 shrink-0" />
                 <span>
