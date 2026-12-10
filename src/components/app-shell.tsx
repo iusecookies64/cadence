@@ -83,13 +83,17 @@ export function AppShell({ username, counts, children }: AppShellProps) {
     <div className="min-h-screen bg-paper text-ink md:flex">
       {/* Desktop Sidebar */}
       <aside className="hidden md:sticky md:top-0 md:flex md:h-screen md:w-60 md:shrink-0 md:flex-col md:border-r md:border-line md:bg-linen/80">
-        <div className="flex items-center gap-2.5 px-5 pt-6 pb-5">
-          <BrandMark />
-          <div className="leading-tight">
-            <div className="font-display text-xl font-medium tracking-tight text-ink">Cadence</div>
-            <div className="text-[11px] text-ink-subtle">Study &amp; revision</div>
+        <Link href="/" className="flex items-center gap-3 px-5 pt-6 pb-5">
+          <BrandMark className="h-10 w-10 shrink-0" />
+          <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
+            <div className="truncate font-display text-[22px] leading-none font-medium tracking-tight text-ink">
+              Cadence
+            </div>
+            <div className="truncate text-[11px] leading-none text-ink-subtle">
+              Study &amp; revision
+            </div>
           </div>
-        </div>
+        </Link>
 
         <nav aria-label="Primary navigation" className="flex-1 space-y-1 px-3 py-2">
           {navItems.map((item) => {
@@ -152,9 +156,11 @@ export function AppShell({ username, counts, children }: AppShellProps) {
 
       {/* Mobile Header */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-linen/95 px-4 py-3 backdrop-blur md:hidden">
-        <Link href="/" className="flex items-center gap-2">
-          <BrandMark className="h-6 w-6" />
-          <span className="font-display text-lg font-medium tracking-tight">Cadence</span>
+        <Link href="/" className="flex min-w-0 items-center gap-2.5">
+          <BrandMark className="h-8 w-8 shrink-0" />
+          <span className="truncate font-display text-xl leading-none font-medium tracking-tight text-ink">
+            Cadence
+          </span>
         </Link>
         <div className="flex items-center gap-2">
           <span className="max-w-[120px] truncate text-xs text-ink-muted">{username}</span>

@@ -81,9 +81,16 @@ export function AuthForm({ mode }: AuthFormProps) {
     <div className="grid min-h-screen lg:grid-cols-[1.08fr_1fr]">
       {/* Left editorial showcase */}
       <div className="hidden flex-col justify-between border-r border-line bg-linen px-12 py-12 lg:flex xl:px-16">
-        <div className="flex items-center gap-2.5">
-          <BrandMark />
-          <span className="font-display text-2xl font-medium tracking-tight text-ink">Cadence</span>
+        <div className="flex items-center gap-3">
+          <BrandMark className="h-10 w-10 shrink-0" />
+          <div className="flex min-w-0 flex-col justify-center gap-1">
+            <span className="truncate font-display text-[24px] leading-none font-medium tracking-tight text-ink">
+              Cadence
+            </span>
+            <span className="truncate text-[11px] leading-none text-ink-subtle">
+              Study &amp; revision
+            </span>
+          </div>
         </div>
 
         <div className="max-w-md space-y-8">
@@ -124,9 +131,16 @@ export function AuthForm({ mode }: AuthFormProps) {
       {/* Right form column */}
       <div className="flex flex-col items-center justify-center px-5 py-12 sm:px-8">
         <div className="w-full max-w-sm space-y-7">
-          <div className="flex items-center gap-2.5 lg:hidden">
-            <BrandMark />
-            <span className="font-display text-xl font-medium tracking-tight">Cadence</span>
+          <div className="flex items-center gap-3 lg:hidden">
+            <BrandMark className="h-10 w-10 shrink-0" />
+            <div className="flex min-w-0 flex-col justify-center gap-1">
+              <span className="truncate font-display text-[22px] leading-none font-medium tracking-tight text-ink">
+                Cadence
+              </span>
+              <span className="truncate text-[11px] leading-none text-ink-subtle">
+                Study &amp; revision
+              </span>
+            </div>
           </div>
 
           <div className="space-y-1.5">

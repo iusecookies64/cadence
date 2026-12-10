@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="cadence-bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#272520" />
+      <stop offset="100%" stop-color="#141310" />
+    </linearGradient>
+    <radialGradient id="cadence-glow" cx="32" cy="32" r="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F4C46B" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#F4C46B" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Tactile rounded squircle base -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#cadence-bg)" />
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#cadence-glow)" />
+  <rect
+    x="2.75"
+    y="2.75"
+    width="58.5"
+    height="58.5"
+    rx="15.25"
+    stroke="#FAF8F4"
+    stroke-opacity="0.12"
+    stroke-width="1.5"
+  />
+
+  <!-- Outer cadence C-arc: Sunday weekly cadence -->
+  <path
+    d="M 46.14 46.14 A 20 20 0 1 1 46.14 17.86"
+    stroke="#72C7AA"
+    stroke-width="4.4"
+    stroke-linecap="round"
+  />
+
+  <!-- Inner cadence C-arc: 3-day revision cadence -->
+  <path
+    d="M 39.39 41.46 A 12 12 0 1 1 39.39 22.54"
+    stroke="#E4886A"
+    stroke-width="4"
+    stroke-linecap="round"
+  />
+
+  <!-- Center core: Same-day recall -->
+  <circle cx="32" cy="32" r="4.4" fill="#F4C46B" />
+
+  <!-- Outer orbital bead: Monthly chapter rotation -->
+  <circle cx="51.2" cy="32" r="3.2" fill="#9AA6F4" />
+</svg>
