@@ -15,5 +15,5 @@ export default async function SchedulePage({ searchParams }: SchedulePageProps) 
   const month = params.month ? Number.parseInt(params.month, 10) : undefined;
 
   const data = await getScheduleData(user, year, month);
-  return <ScheduleView data={data} />;
+  return <ScheduleView key={data.gridStart} data={data} />;
 }

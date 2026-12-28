@@ -1,6 +1,24 @@
-# Cadence — Learning & Revision Queue Tracker
+# Cadence — The Orrery
 
-A Vercel-ready Next.js + PostgreSQL (Drizzle ORM) web app for tracking daily study topics and revising them across explicit FIFO queues.
+Cadence is a spaced revision tracker built with Next.js, PostgreSQL and Drizzle. Log a topic, review it as it moves through the three orbits, and return to finished chapters on Survey Night.
+
+## Using Cadence
+
+- **Launch** opens with `N`, `Ctrl+K` or `⌘K`. Enter a topic, select a chapter or create one, and optionally add a note or change the learned date. Use the arrow keys and Enter in chapter search.
+- **Orrery** shows due topics by stage. Color identifies the subject, a warm pulse marks overdue topics, and the four marks on the Sunday orbit track completed passes. Select a topic to revise or edit it. Use the stage filters to focus on one queue, or switch to List.
+- **Revision Run** starts with the oldest due topic in the selected queues. Press Space or → to revise, S to skip and Z to undo the last action. On touchscreens swipe right to revise or left to skip. Each revision saves immediately. Skipped topics remain due.
+- **Star Atlas** groups chapters by subject. Open a chapter to manage its topics, mark it complete, reopen it or retire it. A gold outline indicates eligibility for monthly rotation.
+- **Survey Night** shows pending chapters and the order of the next batch. **Star Chart** shows scheduled dates, past reviews and upcoming Monthly Sundays.
+
+Press `G` then `O`, `S`, `A`, `C` or `,` to open Orrery, Survey, Atlas, Star Chart or Settings. Chimes are off by default. Theme and sound preferences are local to the browser. The app respects the device’s reduced motion setting.
+
+## Progress
+
+Same-Day earns 1 lumen, 3-Day earns 2, each Sunday pass earns 3, and the fourth pass earns a further 10. A monthly chapter earns 15. Ranks start at 0, 25, 100, 250, 500 and 1,000 lumen.
+
+A day earns a beat when you review at least one item and finish with both Same-Day and 3-Day clear. Sundays earn two beats. Today's unfinished queues leave yesterday's streak visible until the day ends. Sunday Ritual tracks four consecutive Sundays with weekly reviews completed and no weekly backlog.
+
+Progress is calculated from active review logs, saved queue snapshots and current topics and chapters. Undo removes the award. Queue history for topics deleted or reset before review cannot always be reconstructed. No progress tables or migrations are required.
 
 ## Revision Model
 

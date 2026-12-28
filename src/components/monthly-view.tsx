@@ -2,30 +2,32 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import {
   Archive,
   ArchiveRestore,
   BookOpen,
-  CalendarClock,
+  Telescope,
   Check,
   ChevronDown,
   ChevronRight,
   FastForward,
   RotateCcw,
   Settings,
-  X,
 } from "lucide-react";
 import type { MonthlyPageData, MonthlyPendingItemDTO } from "@/lib/queries";
 import { getSubjectColor } from "@/lib/colors";
-import {
-  diffDays,
-  formatCompactDate,
-  formatShortDate,
-  formatTimestampDate,
-} from "@/lib/schedule";
+import { diffDays, formatCompactDate, formatShortDate, formatTimestampDate } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import { useToast } from "./toast-provider";
+
+import { Dialog } from "./dialog";
+import { Constellation } from "./constellation";
+import { SkyPlate, StarPattern } from "./sky-plate";
+import { useSound } from "./sound-provider";
+import { useReducedMotion } from "motion/react";
+import { errorMessage, save, undoReview } from "@/lib/client-api";
+import { lumenFor } from "@/lib/progress";
 
 const STAGE_LABEL: Record<string, string> = {
   day0: "Same-day",
@@ -37,7 +39,9 @@ const STAGE_LABEL: Record<string, string> = {
 export function MonthlyView({ data }: { data: MonthlyPageData }) {
   const router = useRouter();
   const { showToast } = useToast();
-  const [, startTransition] = useTransition();
+  const { play } = useSound();
+  const reduced = useReducedMotion();
+  const [refreshing, startTransition] = useTransition();
 
   const [expandedPending, setExpandedPending] = useState<Set<string>>(
     () => new Set(data.pendingItems.slice(0, 1).map((item) => item.queueItemId)),
@@ -45,21 +49,11 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
   const [expandedPool, setExpandedPool] = useState<Set<string>>(new Set());
   const [expandedWaiting, setExpandedWaiting] = useState<Set<string>>(new Set());
   const [showRetired, setShowRetired] = useState(false);
-  const [completingIds, setCompletingIds] = useState<Set<string>>(new Set());
+  const [focusing, setFocusing] = useState("");
+  const [pullError, setPullError] = useState("");
   const [confirmPullOpen, setConfirmPullOpen] = useState(false);
   const [pulling, setPulling] = useState(false);
   const [busyChapterId, setBusyChapterId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!confirmPullOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !pulling) {
-        setConfirmPullOpen(false);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [confirmPullOpen, pulling]);
 
   const refresh = () => {
     startTransition(() => {
@@ -69,7 +63,7 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
 
   const nextCycle = data.upcomingCycles[0] ?? null;
   const daysUntilNext = nextCycle ? diffDays(data.today, nextCycle.cycleDate) : null;
-  const visiblePending = data.pendingItems.filter((item) => !completingIds.has(item.queueItemId));
+  const visiblePending = data.pendingItems;
 
   const toggleSet = (setter: React.Dispatch<React.SetStateAction<Set<string>>>, id: string) => {
     setter((prev) => {
@@ -81,75 +75,49 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
   };
 
   const handleMarkRevised = async (item: MonthlyPendingItemDTO) => {
-    if (completingIds.has(item.queueItemId)) return;
-    setCompletingIds((prev) => new Set(prev).add(item.queueItemId));
+    if (focusing || refreshing) return;
+    setFocusing(item.queueItemId);
     try {
-      const res = await fetch(`/api/monthly/items/${item.queueItemId}/review`, {
-        method: "POST",
-      });
-      const payload = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setCompletingIds((prev) => {
-          const next = new Set(prev);
-          next.delete(item.queueItemId);
-          return next;
-        });
-        showToast({ message: payload.error || "Could not mark chapter revised.", tone: "error" });
-        return;
-      }
-
-      const reviewLogId: string | undefined = payload.reviewLogId;
+      const [review] = await Promise.all([
+        save<{ reviewLogId: string }>(`/api/monthly/items/${item.queueItemId}/review`),
+        new Promise((resolve) => setTimeout(resolve, reduced ? 0 : 780)),
+      ]);
+      play("revise-monthly");
+      if (visiblePending.length === 1) play("cadence");
       showToast({
-        message: payload.summary || `Marked "${item.chapterName}" revised.`,
-        onUndo: reviewLogId
-          ? async () => {
-              const undoRes = await fetch(`/api/reviews/${reviewLogId}/undo`, { method: "POST" });
-              if (!undoRes.ok) {
-                showToast({ message: "Could not undo revision.", tone: "error" });
-                return;
-              }
-              setCompletingIds((prev) => {
-                const next = new Set(prev);
-                next.delete(item.queueItemId);
-                return next;
-              });
-              showToast({ message: "Monthly revision undone." });
-              refresh();
-            }
-          : undefined,
+        message: `${item.chapterName} surveyed · +${lumenFor("monthly")} lumen`,
+        onUndo: async () => {
+          try {
+            await undoReview(review.reviewLogId);
+            showToast({ message: "Monthly revision undone." });
+            refresh();
+          } catch (err) {
+            showToast({ message: errorMessage(err), tone: "error" });
+          }
+        },
       });
-
-      refresh();
-      setTimeout(() => {
-        setCompletingIds((prev) => {
-          const next = new Set(prev);
-          next.delete(item.queueItemId);
-          return next;
-        });
-      }, 900);
-    } catch {
-      setCompletingIds((prev) => {
-        const next = new Set(prev);
-        next.delete(item.queueItemId);
-        return next;
+      startTransition(() => {
+        setFocusing("");
+        router.refresh();
       });
-      showToast({ message: "Network error.", tone: "error" });
+    } catch (err) {
+      setFocusing("");
+      showToast({ message: errorMessage(err), tone: "error" });
     }
   };
 
   const handlePullEarly = async () => {
-    if (pulling || data.rotationPool.length === 0) return;
+    if (pulling || !data.rotationPool.length) return;
     setPulling(true);
+    setPullError("");
     try {
-      const res = await fetch("/api/monthly/pull", { method: "POST" });
-      const payload = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        showToast({ message: payload.error || "Could not pull next batch.", tone: "error" });
-        return;
-      }
+      const { summary } = await save<{ summary: string }>("/api/monthly/pull");
       setConfirmPullOpen(false);
-      showToast({ message: payload.summary || "Pulled upcoming monthly batch." });
+      play("launch");
+      showToast({ message: summary });
       refresh();
+    } catch (err) {
+      setPullError(errorMessage(err));
     } finally {
       setPulling(false);
     }
@@ -174,6 +142,8 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
       }
       showToast({ message });
       refresh();
+    } catch (err) {
+      showToast({ message: errorMessage(err), tone: "error" });
     } finally {
       setBusyChapterId(null);
     }
@@ -187,35 +157,27 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
       {/* Header */}
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1.5">
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-monthly">
-            Full-chapter rotation · strict FIFO
-          </p>
-          <h1 className="font-display text-3xl font-normal tracking-tight text-ink sm:text-4xl">
-            Monthly Queue
-          </h1>
-          <p className="max-w-xl text-sm text-ink-muted">
-            Completed chapters enter rotation automatically on the Sunday closest to each
-            month-end once all of their topics finish 4 Sunday revisions, taking the{" "}
-            <strong className="font-medium text-ink">{data.monthlyBatchSize}</strong>{" "}
-            least-recently-reviewed chapters at a time.
-          </p>
+          <p className="atlas-label !text-monthly">Monthly chapter rotation</p>
+          <h1 className="page-title">Survey Night</h1>
         </div>
-
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/settings"
             className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line bg-card px-3 text-xs font-medium text-ink-muted transition hover:border-line-strong hover:text-ink"
           >
             <Settings className="h-3.5 w-3.5" />
-            Batch size: {data.monthlyBatchSize}
+            Batch size · {data.monthlyBatchSize}
           </Link>
           {nextCycle && data.rotationPool.length > 0 && (
             <div className="group/pull relative">
               <button
                 type="button"
-                disabled={pulling}
                 aria-describedby="pull-batch-tooltip"
-                onClick={() => setConfirmPullOpen(true)}
+                onClick={() => {
+                  setPullError("");
+                  setConfirmPullOpen(true);
+                }}
+                disabled={pulling || refreshing || !!focusing}
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-monthly-solid px-3.5 text-xs font-medium text-white transition hover:bg-monthly-solid-hover disabled:opacity-55"
               >
                 <FastForward className="h-3.5 w-3.5" />
@@ -224,7 +186,7 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
               <div
                 id="pull-batch-tooltip"
                 role="tooltip"
-                className="pointer-events-none invisible absolute top-full left-0 z-20 mt-2 w-64 rounded-xl border border-popover-line bg-popover px-3 py-2 text-[11px] leading-relaxed text-popover-ink opacity-0 shadow-lg shadow-black/25 transition duration-150 group-focus-within/pull:visible group-focus-within/pull:opacity-100 group-hover/pull:visible group-hover/pull:opacity-100 sm:right-0 sm:left-auto"
+                className="pointer-events-none invisible absolute top-full right-0 z-20 mt-2 w-56 rounded-xl border border-popover-line bg-popover px-3 py-2 text-[11px] leading-relaxed text-popover-ink opacity-0 shadow-lg shadow-black/25 transition duration-150 group-focus-within/pull:visible group-focus-within/pull:opacity-100 group-hover/pull:visible group-hover/pull:opacity-100 sm:right-0 sm:left-auto"
               >
                 Start the {nextCycle.label} batch early instead of waiting for{" "}
                 {formatShortDate(nextCycle.cycleDate, true)}. It won&apos;t drop a duplicate on that
@@ -235,38 +197,41 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
         </div>
       </header>
 
-      {/* Next Cycle Bar */}
       {nextCycle && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-monthly-line bg-monthly-soft/55 px-5 py-3.5">
-          <div className="flex items-center gap-2.5 text-xs text-ink">
-            <CalendarClock className="h-4 w-4 shrink-0 text-monthly" />
-            <span>
-              Next scheduled Monthly Sunday: <strong>{formatShortDate(nextCycle.cycleDate, true)}</strong>{" "}
-              <span className="text-ink-muted">({nextCycle.label} cycle)</span>
-            </span>
+        <section className="survey-sky relative isolate overflow-hidden rounded-3xl bg-[#121830] p-6 text-[#fbf5e8] sm:p-9">
+          <StarPattern />
+          <div className="absolute top-1/2 -right-24 aspect-square w-[310px] -translate-y-1/2 opacity-40 sm:-right-14 sm:w-[470px] sm:opacity-100">
+            <SkyPlate decorative />
           </div>
-          <span className="tabular-nums font-mono text-xs font-medium text-monthly">
-            {daysUntilNext === 0
-              ? "Today"
-              : daysUntilNext === 1
-                ? "Tomorrow"
-                : daysUntilNext !== null
-                  ? `In ${daysUntilNext} days`
-                  : ""}
-          </span>
-        </div>
+          <div className="relative max-w-[68%] sm:max-w-[58%] space-y-3">
+            <p className="atlas-label flex items-center gap-2 !text-[#e9c883]">
+              <Telescope size={16} />
+              Next Monthly Sunday
+            </p>
+            <h2 className="font-display text-[30px] leading-none sm:text-5xl">
+              {daysUntilNext === 0
+                ? "Today"
+                : daysUntilNext === 1
+                  ? "Tomorrow"
+                  : daysUntilNext + " days to go"}
+            </h2>
+            <p className="text-sm text-[#e0ddeb]">
+              {formatShortDate(nextCycle.cycleDate, true)} · {pullCount} of {data.monthlyBatchSize}{" "}
+              slots filled
+            </p>
+          </div>
+        </section>
       )}
 
       {/* Active Monthly Queue */}
-      <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-xs">
+      <section className="panel overflow-hidden rounded-2xl">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/80 px-5 py-4">
           <div className="flex items-start gap-3">
             <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-monthly" />
             <div>
-              <h2 className="text-sm font-semibold text-ink">Active Monthly Queue</h2>
+              <h2 className="font-display text-2xl text-ink">Chapters to survey</h2>
               <p className="text-xs text-ink-subtle">
-                Chapters stay here until marked revised. New monthly batches append behind
-                unfinished ones.
+                Review the whole chapter for 15 lumen. Unfinished chapters stay at the front.
               </p>
             </div>
           </div>
@@ -294,7 +259,7 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
                   ? `${data.waitingChapters.length} completed chapter${
                       data.waitingChapters.length === 1 ? " is" : "s are"
                     } still finishing weekly topic revisions before entering the monthly rotation pool.`
-                  : "Mark finished chapters as completed in your Library to start filling the monthly rotation queue."}
+                  : "Mark finished chapters as completed in your Star Atlas to start filling the monthly rotation queue."}
             </p>
             {data.rotationPool.length === 0 && (
               <Link
@@ -302,109 +267,124 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
                 className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-paper px-3.5 py-2 text-xs font-medium text-ink transition hover:bg-linen"
               >
                 <BookOpen className="h-3.5 w-3.5" />
-                {data.waitingChapters.length > 0 ? "Go to Topic Queues" : "Go to Library"}
+                {data.waitingChapters.length > 0 ? "Open Orrery" : "Open Star Atlas"}
               </Link>
             )}
           </div>
         ) : (
-          <ul className="divide-y divide-line/80">
+          <ul className="grid items-start gap-4 p-4 lg:grid-cols-2">
             {visiblePending.map((item, idx) => {
               const expanded = expandedPending.has(item.queueItemId);
               const color = getSubjectColor(item.subjectColor);
               const overdue = item.cycleDate < data.today;
 
               return (
-                <li key={item.queueItemId} className="px-4 py-4 sm:px-5">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <button
-                      type="button"
-                      onClick={() => toggleSet(setExpandedPending, item.queueItemId)}
-                      className="flex min-w-0 flex-1 items-start gap-3 text-left"
-                    >
-                      <span className="tabular-nums mt-0.5 w-6 shrink-0 font-mono text-xs text-ink-subtle">
-                        {String(idx + 1).padStart(2, "0")}
-                      </span>
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-semibold text-ink">{item.chapterName}</span>
-                          {expanded ? (
-                            <ChevronDown className="h-4 w-4 shrink-0 text-ink-subtle" />
-                          ) : (
-                            <ChevronRight className="h-4 w-4 shrink-0 text-ink-subtle" />
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
-                          <span className="inline-flex items-center gap-1.5 text-ink-muted">
-                            <span className={cn("h-1.5 w-1.5 rounded-full", color.dot)} />
-                            {item.subjectName}
-                          </span>
-                          <span
-                            className={cn(
-                              "font-mono text-[11px]",
-                              overdue ? "font-medium text-day3" : "text-monthly",
-                            )}
-                          >
-                            {item.cycleKey} batch · {formatCompactDate(item.cycleDate, true)}
-                          </span>
-                          <span className="text-ink-subtle">
-                            {item.topics.length} topic{item.topics.length === 1 ? "" : "s"}
-                          </span>
-                          <span className="text-ink-subtle">
-                            {item.monthlyReviewCount === 0
-                              ? "First monthly pass"
-                              : `Revised ${item.monthlyReviewCount}×`}
-                          </span>
-                        </div>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleMarkRevised(item)}
-                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-monthly-solid px-3.5 py-2 text-xs font-medium text-white transition hover:bg-monthly-solid-hover"
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                      Mark revised
-                    </button>
+                <li
+                  key={item.queueItemId}
+                  style={{ animationDelay: Math.min(idx, 8) * 65 + "ms" }}
+                  className="survey-card overflow-hidden rounded-2xl border border-monthly-line bg-card"
+                >
+                  <div
+                    className={cn(
+                      "survey-focus relative h-28 overflow-hidden bg-monthly-soft text-monthly",
+                      focusing === item.queueItemId && "is-focusing",
+                    )}
+                  >
+                    <Constellation topics={item.topics} locked />
                   </div>
-
-                  {expanded && (
-                    <div className="mt-3 ml-0 space-y-2.5 rounded-xl border border-line bg-paper/60 p-3.5 sm:ml-9">
-                      {item.chapterNotes && (
-                        <p className="whitespace-pre-wrap text-xs leading-relaxed text-ink-muted">
-                          {item.chapterNotes}
-                        </p>
-                      )}
-                      {item.topics.length === 0 ? (
-                        <p className="text-xs text-ink-subtle">
-                          No individual topics logged inside this chapter yet.
-                        </p>
-                      ) : (
-                        <div className="space-y-1.5">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-subtle">
-                            Topics to revisit ({item.topics.length})
-                          </p>
-                          <ul className="space-y-1">
-                            {item.topics.map((topic) => (
-                              <li
-                                key={topic.id}
-                                className="flex flex-wrap items-baseline justify-between gap-2 text-xs"
-                              >
-                                <span className="text-ink">
-                                  <span className="mr-2 text-ink-subtle">•</span>
-                                  {topic.title}
-                                </span>
-                                <span className="font-mono text-[10px] text-ink-subtle">
-                                  {STAGE_LABEL[topic.stage] ?? topic.stage}
-                                  {topic.stage === "weekly" ? ` ${topic.weeklyCompletedCount}/4` : ""}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
+                  <div className="p-4">
+                    <div className="flex flex-col gap-3">
+                      <button
+                        type="button"
+                        onClick={() => toggleSet(setExpandedPending, item.queueItemId)}
+                        className="flex min-w-0 flex-1 items-start gap-3 text-left"
+                      >
+                        <span className="tabular-nums mt-0.5 w-6 shrink-0 font-mono text-xs text-ink-subtle">
+                          {String(idx + 1).padStart(2, "0")}
+                        </span>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-semibold text-ink">{item.chapterName}</span>
+                            {expanded ? (
+                              <ChevronDown className="h-4 w-4 shrink-0 text-ink-subtle" />
+                            ) : (
+                              <ChevronRight className="h-4 w-4 shrink-0 text-ink-subtle" />
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+                            <span className="inline-flex items-center gap-1.5 text-ink-muted">
+                              <span className={cn("h-1.5 w-1.5 rounded-full", color.dot)} />
+                              {item.subjectName}
+                            </span>
+                            <span
+                              className={cn(
+                                "font-mono text-[11px]",
+                                overdue ? "font-medium text-day3" : "text-monthly",
+                              )}
+                            >
+                              {item.cycleKey} batch · {formatCompactDate(item.cycleDate, true)}
+                            </span>
+                            <span className="text-ink-subtle">
+                              {item.topics.length} topic{item.topics.length === 1 ? "" : "s"}
+                            </span>
+                            <span className="text-ink-subtle">
+                              {item.monthlyReviewCount === 0
+                                ? "First monthly pass"
+                                : `Revised ${item.monthlyReviewCount}×`}
+                            </span>
+                          </div>
                         </div>
-                      )}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={!!focusing || refreshing}
+                        onClick={() => handleMarkRevised(item)}
+                        className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-monthly-solid px-3.5 py-2 text-xs font-medium text-white transition hover:bg-monthly-solid-hover"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        {focusing === item.queueItemId ? "Focusing…" : "Mark revised"}
+                      </button>
                     </div>
-                  )}
+
+                    {expanded && (
+                      <div className="mt-3 ml-0 space-y-2.5 rounded-xl border border-line bg-paper/60 p-3.5 sm:ml-9">
+                        {item.chapterNotes && (
+                          <p className="whitespace-pre-wrap text-xs leading-relaxed text-ink-muted">
+                            {item.chapterNotes}
+                          </p>
+                        )}
+                        {item.topics.length === 0 ? (
+                          <p className="text-xs text-ink-subtle">
+                            No individual topics logged inside this chapter yet.
+                          </p>
+                        ) : (
+                          <div className="space-y-1.5">
+                            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-subtle">
+                              Topics to revisit ({item.topics.length})
+                            </p>
+                            <ul className="space-y-1">
+                              {item.topics.map((topic) => (
+                                <li
+                                  key={topic.id}
+                                  className="flex flex-wrap items-baseline justify-between gap-2 text-xs"
+                                >
+                                  <span className="text-ink">
+                                    <span className="mr-2 text-ink-subtle">•</span>
+                                    {topic.title}
+                                  </span>
+                                  <span className="font-mono text-[10px] text-ink-subtle">
+                                    {STAGE_LABEL[topic.stage] ?? topic.stage}
+                                    {topic.stage === "weekly" ? ` ${topic.weeklyCompletedCount}/4` : ""}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </li>
               );
             })}
@@ -413,13 +393,12 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
       </section>
 
       {/* FIFO Rotation Pool */}
-      <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-xs">
+      <section className="panel overflow-hidden rounded-2xl">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/80 px-5 py-4">
           <div>
-            <h2 className="text-sm font-semibold text-ink">Up Next in Rotation (FIFO Pool)</h2>
+            <h2 className="font-display text-2xl text-ink">Observation queue</h2>
             <p className="text-xs text-ink-subtle">
-              Ordered oldest last-reviewed first (newly eligible chapters enter at the front in the
-              order they became ready).
+              Newly eligible chapters go first. Then come those you reviewed longest ago.
             </p>
           </div>
           <span className="tabular-nums font-mono text-xs text-ink-subtle">
@@ -430,7 +409,7 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
         {data.rotationPool.length === 0 ? (
           <div className="px-5 py-6 text-xs text-ink-subtle">
             {visiblePending.length > 0
-              ? "Every eligible chapter is currently in your Active Monthly Queue above."
+              ? "Every eligible chapter is currently in your active survey above."
               : data.waitingChapters.length > 0
                 ? "No chapters are ready for monthly rotation yet — the completed chapters below are still finishing their weekly topic revisions."
                 : "No completed chapters in rotation yet."}
@@ -461,9 +440,7 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
                       </span>
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-medium text-ink">
-                            {chapter.chapterName}
-                          </span>
+                          <span className="text-sm font-medium text-ink">{chapter.chapterName}</span>
                           {chapter.projectedCycle && (
                             <span
                               className={cn(
@@ -559,7 +536,7 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
 
       {/* Waiting on Weekly Revisions */}
       {data.waitingChapters.length > 0 && (
-        <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-xs">
+        <section className="panel overflow-hidden rounded-2xl">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/80 px-5 py-4">
             <div className="flex items-start gap-3">
               <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-day3" />
@@ -597,9 +574,7 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
                       )}
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-medium text-ink">
-                            {chapter.chapterName}
-                          </span>
+                          <span className="text-sm font-medium text-ink">{chapter.chapterName}</span>
                           <span className="tabular-nums rounded-full border border-day3-line bg-day3-soft px-2 py-0.5 font-mono text-[10px] text-day3">
                             {chapter.solidifiedTopics}/{chapter.totalTopics} solidified
                           </span>
@@ -670,9 +645,7 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
                             className="flex flex-wrap items-baseline justify-between gap-2"
                           >
                             <span
-                              className={
-                                topic.stage === "solidified" ? "text-ink-subtle" : "text-ink"
-                              }
+                              className={topic.stage === "solidified" ? "text-ink-subtle" : "text-ink"}
                             >
                               <span className="mr-2 text-ink-subtle">•</span>
                               {topic.title}
@@ -795,99 +768,73 @@ export function MonthlyView({ data }: { data: MonthlyPageData }) {
       )}
       {/* Confirm Early Pull Dialog */}
       {confirmPullOpen && nextCycle && nextBatchPreview.length > 0 && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[1px] dark:bg-black/65"
-          onClick={() => {
-            if (!pulling) setConfirmPullOpen(false);
-          }}
+        <Dialog
+          label={`Pull ${nextCycle.label} batch now?`}
+          busy={pulling}
+          close={() => setConfirmPullOpen(false)}
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="confirm-pull-title"
-            onClick={(e) => e.stopPropagation()}
-            className="animate-fade-up w-full max-w-md overflow-hidden rounded-2xl border border-line bg-card shadow-xl shadow-black/15"
-          >
-            <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
-              <div className="space-y-1">
-                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-monthly">
-                  Early monthly pull
-                </p>
-                <h2
-                  id="confirm-pull-title"
-                  className="font-display text-2xl font-normal leading-tight text-ink"
-                >
-                  Pull {nextCycle.label} batch now?
-                </h2>
-              </div>
-              <button
-                type="button"
-                disabled={pulling}
-                onClick={() => setConfirmPullOpen(false)}
-                aria-label="Close dialog"
-                className="rounded-lg p-1.5 text-ink-subtle transition hover:bg-paper hover:text-ink disabled:opacity-40"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+          {pullError && (
+            <p role="alert" className="text-sm text-day3">
+              {pullError}
+            </p>
+          )}
+          <div className="space-y-4">
+            <p className="text-xs leading-relaxed text-ink-muted">
+              This will append the next{" "}
+              <strong className="font-medium text-ink">
+                {nextBatchPreview.length} chapter{nextBatchPreview.length === 1 ? "" : "s"}
+              </strong>{" "}
+              from your FIFO rotation pool to the back of your active survey. The{" "}
+              <strong className="font-medium text-ink">{nextCycle.label}</strong> cycle (scheduled for{" "}
+              {formatShortDate(nextCycle.cycleDate, true)}) will be marked released so it won&apos;t
+              drop a duplicate batch later.
+            </p>
 
-            <div className="space-y-4 px-5 py-4">
-              <p className="text-xs leading-relaxed text-ink-muted">
-                This will append the next{" "}
-                <strong className="font-medium text-ink">
-                  {nextBatchPreview.length} chapter{nextBatchPreview.length === 1 ? "" : "s"}
-                </strong>{" "}
-                from your FIFO rotation pool to the back of your Active Monthly Queue. The{" "}
-                <strong className="font-medium text-ink">{nextCycle.label}</strong> cycle (scheduled
-                for {formatShortDate(nextCycle.cycleDate, true)}) will be marked released so it
-                won&apos;t drop a duplicate batch later.
-              </p>
-
-              <ul className="max-h-56 divide-y divide-line/70 overflow-y-auto rounded-xl border border-line bg-paper/60">
-                {nextBatchPreview.map((chapter, idx) => {
-                  const color = getSubjectColor(chapter.subjectColor);
-                  return (
-                    <li key={chapter.chapterId} className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs">
-                      <span className="tabular-nums w-5 shrink-0 font-mono text-[11px] text-ink-subtle">
-                        {String(idx + 1).padStart(2, "0")}
-                      </span>
-                      <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", color.dot)} />
-                      <span className="min-w-0 flex-1 truncate font-medium text-ink">
-                        {chapter.chapterName}
-                      </span>
-                      <span className="shrink-0 text-[11px] text-ink-subtle">
-                        {chapter.subjectName}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 border-t border-line bg-paper/45 px-5 py-3.5">
-              <button
-                type="button"
-                disabled={pulling}
-                onClick={() => setConfirmPullOpen(false)}
-                className="h-9 rounded-xl border border-line-strong bg-card px-3.5 text-xs font-medium text-ink transition hover:bg-paper disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={pulling}
-                autoFocus
-                onClick={handlePullEarly}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-monthly-solid px-4 text-xs font-medium text-white transition hover:bg-monthly-solid-hover disabled:opacity-55"
-              >
-                <FastForward className="h-3.5 w-3.5" />
-                {pulling
-                  ? "Pulling..."
-                  : `Pull ${nextBatchPreview.length} chapter${nextBatchPreview.length === 1 ? "" : "s"}`}
-              </button>
-            </div>
+            <ul className="max-h-56 divide-y divide-line/70 overflow-y-auto rounded-xl border border-line bg-paper/60">
+              {nextBatchPreview.map((chapter, idx) => {
+                const color = getSubjectColor(chapter.subjectColor);
+                return (
+                  <li
+                    key={chapter.chapterId}
+                    className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs"
+                  >
+                    <span className="tabular-nums w-5 shrink-0 font-mono text-[11px] text-ink-subtle">
+                      {String(idx + 1).padStart(2, "0")}
+                    </span>
+                    <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", color.dot)} />
+                    <span className="min-w-0 flex-1 truncate font-medium text-ink">
+                      {chapter.chapterName}
+                    </span>
+                    <span className="shrink-0 text-[11px] text-ink-subtle">{chapter.subjectName}</span>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
-        </div>
+
+          <div className="flex items-center justify-end gap-2 border-t border-line bg-paper/45 px-5 py-3.5">
+            <button
+              type="button"
+              disabled={pulling}
+              onClick={() => setConfirmPullOpen(false)}
+              className="h-9 rounded-xl border border-line-strong bg-card px-3.5 text-xs font-medium text-ink transition hover:bg-paper disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={pulling}
+              data-focus
+              onClick={handlePullEarly}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-monthly-solid px-4 text-xs font-medium text-white transition hover:bg-monthly-solid-hover disabled:opacity-55"
+            >
+              <FastForward className="h-3.5 w-3.5" />
+              {pulling
+                ? "Pulling..."
+                : `Pull ${nextBatchPreview.length} chapter${nextBatchPreview.length === 1 ? "" : "s"}`}
+            </button>
+          </div>
+        </Dialog>
       )}
     </div>
   );

@@ -3,40 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { ArrowRight } from "lucide-react";
+import { SkyPlate, StarPattern } from "./sky-plate";
+import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from "lucide-react";
 import { BrandMark } from "./brand-mark";
 import { ThemeToggle } from "./theme-toggle";
 
 interface AuthFormProps {
   mode: "signin" | "signup";
 }
-
-const CADENCE_STEPS = [
-  {
-    code: "01",
-    name: "Same-day",
-    detail: "Revise fresh notes at the end of the day you learned them.",
-    dot: "bg-day0",
-  },
-  {
-    code: "02",
-    name: "3-day queue",
-    detail: "Topics enter strictly FIFO behind any pending revisions.",
-    dot: "bg-day3",
-  },
-  {
-    code: "03",
-    name: "Sunday queue",
-    detail: "Four completed Sunday passes until a topic is solidified.",
-    dot: "bg-weekly",
-  },
-  {
-    code: "04",
-    name: "Monthly chapters",
-    detail: "Completed chapters rotate 5 at a time on the Sunday nearest month-end.",
-    dot: "bg-monthly",
-  },
-];
 
 export function AuthForm({ mode }: AuthFormProps) {
   const router = useRouter();
@@ -45,6 +19,7 @@ export function AuthForm({ mode }: AuthFormProps) {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const [visible, setVisible] = useState(false);
   const isSignUp = mode === "signup";
 
   const handleSubmit = async (event: FormEvent) => {
@@ -53,9 +28,7 @@ export function AuthForm({ mode }: AuthFormProps) {
     setSubmitting(true);
     try {
       const detectedTz =
-        typeof Intl !== "undefined"
-          ? Intl.DateTimeFormat().resolvedOptions().timeZone
-          : "UTC";
+        typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC";
 
       const res = await fetch(isSignUp ? "/api/auth/signup" : "/api/auth/signin", {
         method: "POST",
@@ -79,89 +52,42 @@ export function AuthForm({ mode }: AuthFormProps) {
   };
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-[1.08fr_1fr]">
-      {/* Left editorial showcase */}
-      <div className="hidden flex-col justify-between border-r border-line bg-linen px-12 py-12 lg:flex xl:px-16">
+    <main className="auth-sky relative isolate flex min-h-svh flex-col overflow-hidden">
+      <StarPattern />
+      <header className="relative z-10 flex items-center justify-between px-[5vw] py-5 sm:py-8">
         <div className="flex items-center gap-3">
-          <BrandMark className="h-10 w-10 shrink-0" />
-          <div className="flex min-w-0 flex-col justify-center gap-1">
-            <span className="truncate font-display text-[24px] leading-none font-medium tracking-tight text-ink">
-              Cadence
-            </span>
-            <span className="truncate text-[11px] leading-none text-ink-subtle">
-              Study &amp; revision
-            </span>
-          </div>
+          <BrandMark animated className="size-10 sm:size-12" />
+          <span className="font-display mt-1 text-3xl font-medium tracking-tight sm:text-[34px]">
+            Cadence
+          </span>
         </div>
-
-        <div className="max-w-md space-y-8">
-          <div className="space-y-3">
-            <p className="font-mono text-xs uppercase tracking-[0.14em] text-ink-subtle">
-              Spaced revision, minus the noise
-            </p>
-            <h1 className="font-display text-4xl font-normal leading-[1.12] tracking-tight text-ink xl:text-[2.75rem]">
-              Log what you learned. Clear each queue at your own pace.
-            </h1>
-            <p className="text-sm leading-relaxed text-ink-muted">
-              Nothing slips silently off your list. Every topic waits in FIFO order until you check
-              it off, while finished chapters rotate monthly in small, steady batches.
-            </p>
-          </div>
-
-          <ol className="space-y-4 border-t border-line-strong/70 pt-6">
-            {CADENCE_STEPS.map((step) => (
-              <li key={step.code} className="flex items-start gap-3.5">
-                <span className="mt-1 flex items-center gap-2 font-mono text-[11px] text-ink-subtle">
-                  <span className={`h-2 w-2 rounded-full ${step.dot}`} />
-                  {step.code}
-                </span>
-                <div>
-                  <div className="text-sm font-medium text-ink">{step.name}</div>
-                  <p className="text-xs leading-relaxed text-ink-muted">{step.detail}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
-
-        <p className="text-xs text-ink-subtle">
-          Built for quiet daily recall — Postgres-backed and timezone-aware.
-        </p>
-      </div>
-
-      {/* Right form column */}
-      <div className="relative flex flex-col items-center justify-center px-5 py-12 sm:px-8">
-        <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
-          <ThemeToggle className="border border-line bg-card/80 shadow-xs hover:bg-card" />
-        </div>
-        <div className="w-full max-w-sm space-y-7">
-          <div className="flex items-center gap-3 lg:hidden">
-            <BrandMark className="h-10 w-10 shrink-0" />
-            <div className="flex min-w-0 flex-col justify-center gap-1">
-              <span className="truncate font-display text-[22px] leading-none font-medium tracking-tight text-ink">
-                Cadence
-              </span>
-              <span className="truncate text-[11px] leading-none text-ink-subtle">
-                Study &amp; revision
-              </span>
+        <ThemeToggle className="size-10 rounded-full border border-line-strong bg-card/70 text-ink shadow-xs" />
+      </header>
+      <div className="auth-main relative mx-auto grid w-full max-w-[1540px] flex-1 items-center justify-items-center gap-6 px-[5vw] pb-14 lg:grid-cols-[1.36fr_1fr] lg:pb-[7vh]">
+        <figure className="auth-plate relative aspect-square w-full">
+          <div className="absolute inset-[-30%] rounded-full border border-brass/15" />
+          <div className="absolute inset-[-13%] rounded-full border border-dashed border-brass/25" />
+          <SkyPlate decorative />
+        </figure>
+        <div className="auth-card animate-fade-up relative w-full max-w-[430px] rounded-[26px] border border-line-strong bg-card/90 px-6 py-9 shadow-panel backdrop-blur-xl sm:px-10 sm:py-11">
+          <div className="mb-7 text-center">
+            <div
+              aria-hidden="true"
+              className="mb-5 flex items-center justify-center gap-3 text-2xl leading-none text-brass"
+            >
+              <div className="h-px w-14 bg-gradient-to-r from-transparent to-brass/65" />✦
+              <div className="h-px w-14 bg-gradient-to-l from-transparent to-brass/65" />
             </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <h2 className="font-display text-3xl font-normal tracking-tight text-ink">
-              {isSignUp ? "Create your notebook" : "Welcome back"}
-            </h2>
-            <p className="text-sm text-ink-muted">
+            <h1 className="font-display text-[38px] leading-tight tracking-tight sm:text-[42px]">
+              {isSignUp ? "Create an account" : "Welcome back"}
+            </h1>
+            <p className="mt-1 text-sm leading-relaxed text-ink-muted">
               {isSignUp
-                ? "Pick a simple username and password to start tracking revisions."
-                : "Sign in to check today’s queues and chapter rotation."}
+                ? "Start a daily rhythm of spaced revision."
+                : "Sign in to continue your study rhythm."}
             </p>
           </div>
-
-          <form
-            onSubmit={handleSubmit}
-            className="space-y-4 rounded-2xl border border-line bg-card p-6 shadow-xs"
-          >
+          <form onSubmit={handleSubmit} className="space-y-5">
             {error && (
               <div
                 role="alert"
@@ -172,52 +98,66 @@ export function AuthForm({ mode }: AuthFormProps) {
             )}
 
             <div className="space-y-1.5">
-              <label htmlFor="username" className="block text-xs font-medium text-ink-muted">
+              <label htmlFor="username" className="block text-[13px] font-medium text-ink">
                 Username
               </label>
-              <input
-                id="username"
-                name="username"
-                type="text"
-                autoComplete="username"
-                required
-                minLength={isSignUp ? 3 : 1}
-                maxLength={32}
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="tushar"
-                className="w-full rounded-xl border border-line-strong bg-paper/50 px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-subtle/70 transition focus:border-ink focus:bg-card focus:outline-none"
-              />
+              <div className="relative">
+                <UserRound size={17} className="absolute top-4 left-3.5 text-ink-subtle" />
+                <input
+                  id="username"
+                  name="username"
+                  type="text"
+                  autoComplete="username"
+                  required
+                  minLength={isSignUp ? 3 : 1}
+                  maxLength={32}
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Enter your username"
+                  className="field h-12 bg-paper/40 px-10 placeholder:text-ink-subtle/90"
+                />
+              </div>
               {isSignUp && (
                 <p className="text-[11px] text-ink-subtle">
-                  3–32 characters: letters, numbers, hyphens, or underscores.
+                  Use 3–32 letters, numbers, hyphens or underscores.
                 </p>
               )}
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="password" className="block text-xs font-medium text-ink-muted">
+              <label htmlFor="password" className="block text-[13px] font-medium text-ink">
                 Password
               </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete={isSignUp ? "new-password" : "current-password"}
-                required
-                minLength={isSignUp ? 8 : 1}
-                maxLength={128}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={isSignUp ? "At least 8 characters" : "Enter your password"}
-                className="w-full rounded-xl border border-line-strong bg-paper/50 px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-subtle/70 transition focus:border-ink focus:bg-card focus:outline-none"
-              />
+              <div className="relative">
+                <LockKeyhole size={17} className="absolute top-4 left-3.5 text-ink-subtle" />
+                <input
+                  id="password"
+                  name="password"
+                  type={visible ? "text" : "password"}
+                  autoComplete={isSignUp ? "new-password" : "current-password"}
+                  required
+                  minLength={isSignUp ? 8 : 1}
+                  maxLength={128}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={isSignUp ? "At least 8 characters" : "Enter your password"}
+                  className="field h-12 bg-paper/40 px-10 placeholder:text-ink-subtle/90"
+                />
+                <button
+                  type="button"
+                  aria-label={visible ? "Hide password" : "Show password"}
+                  className="icon-btn absolute top-1.5 right-1.5"
+                  onClick={() => setVisible(!visible)}
+                >
+                  {visible ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </div>
             </div>
 
             <button
               type="submit"
               disabled={submitting}
-              className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-paper transition hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-60"
+              className="btn btn-primary mt-1 h-12 w-full text-sm"
             >
               {submitting
                 ? isSignUp
@@ -230,17 +170,17 @@ export function AuthForm({ mode }: AuthFormProps) {
             </button>
           </form>
 
-          <p className="text-center text-sm text-ink-muted">
+          <p className="mt-6 text-center text-sm text-ink-muted">
             {isSignUp ? "Already have an account? " : "New to Cadence? "}
             <Link
               href={isSignUp ? "/signin" : "/signup"}
               className="font-medium text-ink underline decoration-line-strong underline-offset-4 transition hover:decoration-ink"
             >
-              {isSignUp ? "Sign in" : "Create one"}
+              {isSignUp ? "Sign in" : "Create account"}
             </Link>
           </p>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

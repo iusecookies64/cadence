@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, isNull, lte, gte, count } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, lte, gte, count, sql } from "drizzle-orm";
+import { calculateProgress, type Progress } from "./progress";
 import { getDb } from "@/db";
 import {
   chapters,
@@ -254,7 +255,11 @@ export interface ScheduleData {
   recentLogs: ReviewLogDTO[];
 }
 
-export interface SidebarCounts {
+export interface ObservatoryData {
+  today: string;
+  subjects: SubjectOptionDTO[];
+  chapters: ChapterOptionDTO[];
+  progress: Progress;
   topicPending: number;
   monthlyPending: number;
 }
@@ -283,6 +288,27 @@ function groupTopicEligibilityByChapter(
   return map;
 }
 
+// Both release paths run in a transaction. Issue reads in order on its single pg client.
+async function getRotationRows(tx: Pick<ReturnType<typeof getDb>, "select">, userId: string) {
+  const completedChapters = await tx
+    .select()
+    .from(chapters)
+    .where(and(eq(chapters.userId, userId), eq(chapters.status, "completed")));
+  const topicRows = await tx
+    .select({
+      chapterId: topics.chapterId,
+      stage: topics.stage,
+      lastReviewedAt: topics.lastReviewedAt,
+    })
+    .from(topics)
+    .where(eq(topics.userId, userId));
+  const pendingRows = await tx
+    .select({ chapterId: monthlyQueueItems.chapterId })
+    .from(monthlyQueueItems)
+    .where(and(eq(monthlyQueueItems.userId, userId), eq(monthlyQueueItems.status, "pending")));
+  return { completedChapters, topicRows, pendingRows };
+}
+
 /**
  * Releases any due Monthly Sunday chapter batches on or before `today` (since `user.createdDate`).
  * - Idempotent across concurrent requests via unique (user_id, cycle_key).
@@ -306,25 +332,7 @@ export async function syncMonthlyCyclesForUser(user: UserRow, today: string): Pr
   if (missing.length === 0) return;
 
   await db.transaction(async (tx) => {
-    const [completedChapters, topicRows, pendingRows] = await Promise.all([
-      tx
-        .select()
-        .from(chapters)
-        .where(and(eq(chapters.userId, user.id), eq(chapters.status, "completed"))),
-      tx
-        .select({
-          chapterId: topics.chapterId,
-          stage: topics.stage,
-          lastReviewedAt: topics.lastReviewedAt,
-        })
-        .from(topics)
-        .where(eq(topics.userId, user.id)),
-      tx
-        .select({ chapterId: monthlyQueueItems.chapterId })
-        .from(monthlyQueueItems)
-        .where(and(eq(monthlyQueueItems.userId, user.id), eq(monthlyQueueItems.status, "pending"))),
-    ]);
-
+    const { completedChapters, topicRows, pendingRows } = await getRotationRows(tx, user.id);
     const topicsByChapter = groupTopicEligibilityByChapter(topicRows);
     const evaluatedCompleted = completedChapters.map((chapter) => ({
       chapter,
@@ -401,25 +409,7 @@ export async function pullNextMonthlyBatchEarly(
       return { ok: false, error: "No upcoming monthly cycle could be calculated." };
     }
 
-    const [completedChapters, topicRows, pendingRows] = await Promise.all([
-      tx
-        .select()
-        .from(chapters)
-        .where(and(eq(chapters.userId, user.id), eq(chapters.status, "completed"))),
-      tx
-        .select({
-          chapterId: topics.chapterId,
-          stage: topics.stage,
-          lastReviewedAt: topics.lastReviewedAt,
-        })
-        .from(topics)
-        .where(eq(topics.userId, user.id)),
-      tx
-        .select({ chapterId: monthlyQueueItems.chapterId })
-        .from(monthlyQueueItems)
-        .where(and(eq(monthlyQueueItems.userId, user.id), eq(monthlyQueueItems.status, "pending"))),
-    ]);
-
+    const { completedChapters, topicRows, pendingRows } = await getRotationRows(tx, user.id);
     const topicsByChapter = groupTopicEligibilityByChapter(topicRows);
     const pendingIds = new Set(pendingRows.map((row) => row.chapterId));
     const eligibleChapters: Array<typeof chapters.$inferSelect & { readyAt: Date | null }> = [];
@@ -486,25 +476,66 @@ export async function pullNextMonthlyBatchEarly(
   });
 }
 
-export async function getSidebarCounts(user: UserRow): Promise<SidebarCounts> {
+export async function getObservatoryData(user: UserRow): Promise<ObservatoryData> {
   const today = getTodayInTimezone(user.timezone);
   await syncMonthlyCyclesForUser(user, today);
 
   const db = getDb();
-  const [topicRes, monthlyRes] = await Promise.all([
+  const [subjectOptions, chapterOptions, topicRows, pending, logs] = await Promise.all([
     db
-      .select({ value: count() })
+      .select({ id: subjects.id, name: subjects.name, color: subjects.color })
+      .from(subjects)
+      .where(eq(subjects.userId, user.id))
+      .orderBy(asc(subjects.name)),
+    db
+      .select({
+        id: chapters.id,
+        subjectId: chapters.subjectId,
+        name: chapters.name,
+        status: chapters.status,
+      })
+      .from(chapters)
+      .where(eq(chapters.userId, user.id))
+      .orderBy(asc(chapters.name)),
+    db
+      .select({
+        chapterId: topics.chapterId,
+        stage: topics.stage,
+        due: topics.nextDueDate,
+        queued: sql<string>`(${topics.queuedAt} AT TIME ZONE ${user.timezone})::date::text`,
+      })
       .from(topics)
-      .where(and(eq(topics.userId, user.id), lte(topics.nextDueDate, today))),
+      .where(eq(topics.userId, user.id)),
     db
-      .select({ value: count() })
+      .select({ chapterId: monthlyQueueItems.chapterId })
       .from(monthlyQueueItems)
       .where(and(eq(monthlyQueueItems.userId, user.id), eq(monthlyQueueItems.status, "pending"))),
+    db
+      .select({
+        stage: reviewLogs.stage,
+        weeklyNumber: reviewLogs.weeklyNumber,
+        reviewDate: reviewLogs.reviewDate,
+        due: sql<string | null>`${reviewLogs.previousState}->>'nextDueDate'`,
+        queued: sql<
+          string | null
+        >`((${reviewLogs.previousState}->>'queuedAt')::timestamptz AT TIME ZONE ${user.timezone})::date::text`,
+      })
+      .from(reviewLogs)
+      .where(and(eq(reviewLogs.userId, user.id), isNull(reviewLogs.undoneAt))),
   ]);
-
+  const unfinished = new Set(topicRows.filter((t) => t.stage !== "solidified").map((t) => t.chapterId));
+  const active = new Set(pending.map((p) => p.chapterId));
+  const ready = chapterOptions.filter(
+    (c) => c.status === "completed" && (!unfinished.has(c.id) || active.has(c.id)),
+  );
+  const due = topicRows.filter((t) => t.due && t.due <= today);
   return {
-    topicPending: Number(topicRes[0]?.value ?? 0),
-    monthlyPending: Number(monthlyRes[0]?.value ?? 0),
+    today,
+    subjects: subjectOptions,
+    chapters: chapterOptions,
+    topicPending: due.length,
+    monthlyPending: pending.length,
+    progress: calculateProgress(today, logs, due, topicRows.length, ready.length),
   };
 }
 

@@ -7,6 +7,7 @@ import type { SafeUser } from "@/lib/auth";
 import { formatCompactDate } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import { useTheme, type ThemeMode } from "./theme-provider";
+import { useSound } from "./sound-provider";
 import { useToast } from "./toast-provider";
 
 const FALLBACK_TIMEZONES = [
@@ -27,6 +28,7 @@ const FALLBACK_TIMEZONES = [
 
 export function SettingsView({ user }: { user: SafeUser }) {
   const router = useRouter();
+  const { enabled, toggle } = useSound();
   const { showToast } = useToast();
   const { theme, mounted, setTheme } = useTheme();
 
@@ -122,12 +124,8 @@ export function SettingsView({ user }: { user: SafeUser }) {
   return (
     <div className="max-w-2xl space-y-8">
       <header className="space-y-1">
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-subtle">
-          Preferences
-        </p>
-        <h1 className="font-display text-3xl font-normal tracking-tight text-ink sm:text-4xl">
-          Settings
-        </h1>
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-subtle">Preferences</p>
+        <h1 className="page-title">Settings</h1>
         <p className="text-xs text-ink-muted">
           Signed in as <strong className="font-medium text-ink">{user.username}</strong> · joined{" "}
           {formatCompactDate(user.createdDate, true)}
@@ -135,11 +133,11 @@ export function SettingsView({ user }: { user: SafeUser }) {
       </header>
 
       {/* Appearance */}
-      <section className="space-y-4 rounded-2xl border border-line bg-card p-6 shadow-xs">
+      <section className="space-y-4 panel rounded-2xl p-5 sm:p-6">
         <div>
-          <h2 className="text-sm font-semibold text-ink">Appearance</h2>
+          <h2 className="font-display text-2xl">Appearance &amp; sound</h2>
           <p className="mt-0.5 text-xs text-ink-subtle">
-            Choose a light or dark notebook theme, or match your system preference.
+            Choose the parchment atlas, the night sky, or your system theme.
           </p>
         </div>
 
@@ -175,15 +173,40 @@ export function SettingsView({ user }: { user: SafeUser }) {
             );
           })}
         </div>
+        <div className="flex items-center justify-between gap-4 border-t border-line pt-4">
+          <div>
+            <p className="text-sm font-medium">Sound effects</p>
+            <p className="mt-1 text-xs text-ink-muted">
+              Play soft chimes for launches, reviews and milestones on this device.
+            </p>
+          </div>
+          <button
+            role="switch"
+            aria-checked={enabled}
+            aria-label="Sound effects"
+            className="btn aria-checked:bg-brass-soft"
+            onClick={toggle}
+          >
+            {enabled ? "On" : "Off"}
+          </button>
+        </div>
+      </section>
+      <section className="panel space-y-3 rounded-2xl p-5 text-sm sm:p-6">
+        <h2 className="font-display text-2xl">Ranks and streaks</h2>
+        <p className="text-ink-muted">
+          Earn 1 lumen for Same-Day, 2 for 3-Day and 3 for each Sunday review. Solidifying a topic adds
+          10 more. A monthly chapter earns 15.
+        </p>
+        <p className="text-ink-muted">
+          Review at least one item and clear Same-Day and 3-Day to earn a beat. Consecutive days build
+          your streak. Sundays earn two beats.
+        </p>
       </section>
 
       {/* Preferences form */}
-      <form
-        onSubmit={handleSavePrefs}
-        className="space-y-5 rounded-2xl border border-line bg-card p-6 shadow-xs"
-      >
+      <form onSubmit={handleSavePrefs} className="space-y-5 panel rounded-2xl p-5 sm:p-6">
         <div>
-          <h2 className="text-sm font-semibold text-ink">Revision queue settings</h2>
+          <h2 className="font-display text-2xl">Revision queues</h2>
           <p className="mt-0.5 text-xs text-ink-subtle">
             Changes apply immediately to projected rotation batches and daily rollovers.
           </p>
@@ -258,8 +281,8 @@ export function SettingsView({ user }: { user: SafeUser }) {
         <h2 className="text-sm font-semibold text-ink">Cadence rules</h2>
         <ul className="space-y-2 text-xs leading-relaxed text-ink-muted">
           <li>
-            <strong className="text-ink">Same-Day queue:</strong> Every logged topic lands here on
-            its learned date and waits until you mark it revised.
+            <strong className="text-ink">Same-Day queue:</strong> Every logged topic lands here on its
+            learned date and waits until you mark it revised.
           </li>
           <li>
             <strong className="text-ink">3-Day queue:</strong> Enters 3 days after the learned date
@@ -272,10 +295,10 @@ export function SettingsView({ user }: { user: SafeUser }) {
             <strong className="text-ink">4 completed Sunday reviews</strong>.
           </li>
           <li>
-            <strong className="text-ink">Monthly chapters (separate):</strong> Completed chapters
-            join a strict least-recently-reviewed FIFO pool once all of their topics finish their 4
-            Sunday revisions (solidified). Chapters with no logged topics qualify immediately when
-            marked completed. On the Sunday strictly closest to month-end, up to{" "}
+            <strong className="text-ink">Monthly chapters (separate):</strong> Completed chapters join a
+            strict least-recently-reviewed FIFO pool once all of their topics finish their 4 Sunday
+            revisions (solidified). Chapters with no logged topics qualify immediately when marked
+            completed. On the Sunday strictly closest to month-end, up to{" "}
             <strong className="text-ink">{monthlyBatchSize}</strong> ready chapters (excluding any
             already pending or solidified that same day) append to the active monthly queue.
           </li>
@@ -283,13 +306,10 @@ export function SettingsView({ user }: { user: SafeUser }) {
       </section>
 
       {/* Password form */}
-      <form
-        onSubmit={handleChangePassword}
-        className="space-y-4 rounded-2xl border border-line bg-card p-6 shadow-xs"
-      >
+      <form onSubmit={handleChangePassword} className="space-y-4 panel rounded-2xl p-5 sm:p-6">
         <div className="flex items-center gap-2">
           <Lock className="h-4 w-4 text-ink-subtle" />
-          <h2 className="text-sm font-semibold text-ink">Change password</h2>
+          <h2 className="font-display text-2xl">Change password</h2>
         </div>
 
         <div className="space-y-1.5">

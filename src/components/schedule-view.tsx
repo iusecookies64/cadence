@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Repeat2 } from "lucide-react";
+import { useState, type CSSProperties } from "react";
+import { Check, ChevronLeft, ChevronRight, Repeat2, Moon, Sun, Telescope } from "lucide-react";
 import type { ScheduleData } from "@/lib/queries";
 import { getSubjectColor } from "@/lib/colors";
 import {
@@ -12,6 +12,7 @@ import {
   formatLongDate,
   formatShortDate,
 } from "@/lib/schedule";
+import { useSound } from "./sound-provider";
 import { cn } from "@/lib/utils";
 
 const MONTH_NAMES = [
@@ -38,9 +39,11 @@ const STAGE_PILL: Record<string, { label: string; cls: string }> = {
 };
 
 export function ScheduleView({ data }: { data: ScheduleData }) {
-  const defaultSelected = data.days[data.today]
-    ? data.today
-    : `${data.year}-${String(data.month).padStart(2, "0")}-01`;
+  const { play } = useSound();
+  const defaultSelected =
+    Number(data.today.slice(5, 7)) === data.month && data.days[data.today]
+      ? data.today
+      : `${data.year}-${String(data.month).padStart(2, "0")}-01`;
 
   const [selectedDate, setSelectedDate] = useState(defaultSelected);
 
@@ -49,8 +52,10 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
     dates.push(addDays(data.gridStart, i));
   }
 
-  const prevMonth = data.month === 1 ? { y: data.year - 1, m: 12 } : { y: data.year, m: data.month - 1 };
-  const nextMonth = data.month === 12 ? { y: data.year + 1, m: 1 } : { y: data.year, m: data.month + 1 };
+  const prevMonth =
+    data.month === 1 ? { y: data.year - 1, m: 12 } : { y: data.year, m: data.month - 1 };
+  const nextMonth =
+    data.month === 12 ? { y: data.year + 1, m: 1 } : { y: data.year, m: data.month + 1 };
   const monthPrefix = `${data.year}-${String(data.month).padStart(2, "0")}-`;
 
   const activeDay = data.days[selectedDate] ?? data.days[defaultSelected];
@@ -61,14 +66,14 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-subtle">
-            Calendar &amp; activity
+            Star Chart · Revision forecast
           </p>
-          <h1 className="font-display text-3xl font-normal tracking-tight text-ink sm:text-4xl">
+          <h1 className="page-title">
             {MONTH_NAMES[data.month - 1]} {data.year}
           </h1>
         </div>
 
-        <div className="inline-flex items-center gap-1 rounded-xl border border-line bg-card p-1 shadow-xs">
+        <div className="inline-flex items-center justify-between gap-1 rounded-xl border border-line bg-card p-1 shadow-xs">
           <Link
             href={`/schedule?year=${prevMonth.y}&month=${prevMonth.m}`}
             aria-label="Previous month"
@@ -78,6 +83,7 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
           </Link>
           <Link
             href="/schedule"
+            onClick={() => setSelectedDate(data.today)}
             className="rounded-lg px-3 py-1.5 text-xs font-medium text-ink transition hover:bg-paper"
           >
             Today
@@ -92,9 +98,12 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
         </div>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[1.45fr_1fr]">
+      <div
+        id="forecast"
+        className="grid scroll-mt-20 gap-6 lg:grid-cols-[1.65fr_minmax(245px,1fr)] lg:items-start"
+      >
         {/* Calendar Matrix */}
-        <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-xs">
+        <section className="overflow-hidden panel rounded-2xl">
           <div className="grid grid-cols-7 border-b border-line bg-linen/65">
             {WEEKDAYS.map((day, idx) => (
               <div
@@ -114,81 +123,83 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
               const info = data.days[dateStr];
               const inMonth = dateStr.startsWith(monthPrefix);
               const isToday = dateStr === data.today;
-              const isSelected = dateStr === selectedDate;
+              const isSelected = dateStr === activeDay.date;
               const isSunday = idx % 7 === 0;
               const dayNum = Number(dateStr.slice(8, 10));
+              const due = info.dueDay0.length + info.dueDay3.length + info.dueWeekly.length;
+              const load = due + info.completedLogs.length;
+              const label = [
+                formatLongDate(dateStr),
+                due + " due",
+                info.completedLogs.length + " revised",
+                info.monthlyCycle ? "Monthly Sunday" : "",
+              ]
+                .filter(Boolean)
+                .join(" · ");
 
               return (
                 <button
                   key={dateStr}
                   type="button"
-                  onClick={() => setSelectedDate(dateStr)}
+                  aria-pressed={isSelected}
+                  aria-label={label}
+                  title={label}
+                  onClick={() => {
+                    setSelectedDate(dateStr);
+                    play("tick");
+                    if (window.innerWidth < 1024)
+                      requestAnimationFrame(() => {
+                        document.getElementById("lineup")?.scrollIntoView({ block: "start" });
+                      });
+                  }}
+                  style={
+                    {
+                      "--load": load ? Math.min(90, 23 + Math.sqrt(load) * 18) + "%" : "0%",
+                      "--halo": info.monthlyCycle
+                        ? "var(--monthly)"
+                        : isSunday
+                          ? "var(--weekly)"
+                          : "var(--brass-bright)",
+                    } as CSSProperties
+                  }
                   className={cn(
-                    "relative flex min-h-[76px] flex-col justify-between p-2 text-left transition sm:min-h-[88px]",
-                    !inMonth && "bg-paper/60 text-ink-subtle/60",
-                    inMonth && isSunday && "bg-weekly-soft/20",
-                    isSelected
-                      ? "bg-linen/80 ring-2 ring-inset ring-ink"
-                      : "hover:bg-paper/85",
+                    "chart-day relative flex min-h-[66px] flex-col items-center justify-between gap-1 px-0.5 py-2 text-center transition sm:min-h-[82px]",
+                    !inMonth && "opacity-55",
+                    isSunday && "bg-weekly-soft/35",
+                    isSelected ? "bg-brass-soft/45 ring-2 ring-inset ring-brass" : "hover:bg-paper/85",
                   )}
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <span
-                      className={cn(
-                        "tabular-nums inline-flex h-6 w-6 items-center justify-center rounded-full font-mono text-xs",
-                        isToday
-                          ? "bg-ink font-semibold text-paper"
-                          : inMonth
-                            ? "text-ink"
-                            : "text-ink-subtle/70",
-                      )}
-                    >
-                      {dayNum}
-                    </span>
-                    {info && info.completedLogs.length > 0 && (
-                      <span
-                        title={`${info.completedLogs.length} revised`}
-                        className="tabular-nums inline-flex items-center gap-0.5 font-mono text-[10px] text-weekly"
-                      >
-                        <Check className="h-2.5 w-2.5" />
+                  <span
+                    className={cn(
+                      "grid size-6 place-items-center rounded-full font-mono text-xs",
+                      isToday && "bg-ink font-semibold text-paper",
+                    )}
+                  >
+                    {dayNum}
+                  </span>
+                  <span className="flex items-center gap-1 font-mono text-[11px]">
+                    {info.monthlyCycle ? (
+                      <Telescope size={14} className="text-monthly" />
+                    ) : (
+                      isSunday && <Sun size={12} className="text-weekly" />
+                    )}
+                    {due > 0 ? (
+                      due
+                    ) : info.completedLogs.length > 0 ? (
+                      <span className="flex items-center text-weekly">
+                        <Check size={11} />
                         {info.completedLogs.length}
                       </span>
+                    ) : null}
+                  </span>
+                  <span className="flex h-1.5 items-end gap-0.5 sm:gap-1">
+                    {info.dueDay0.length > 0 && <span className="size-1.5 rounded-full bg-day0" />}
+                    {info.dueDay3.length > 0 && <span className="size-1.5 rounded-full bg-day3" />}
+                    {info.dueWeekly.length > 0 && <span className="size-1.5 rounded-full bg-weekly" />}
+                    {info.learned.length > 0 && !info.dueDay0.length && (
+                      <span className="size-1.5 rounded-full border border-ink-subtle" />
                     )}
-                  </div>
-
-                  <div className="space-y-1">
-                    {info?.monthlyCycle && (
-                      <span className="block truncate rounded bg-monthly-solid px-1 py-0.5 font-mono text-[9px] font-medium leading-none text-white">
-                        {info.monthlyCycle.shortLabel.split(" ")[0]} batch
-                      </span>
-                    )}
-                    <div className="flex flex-wrap items-center gap-1">
-                      {info && info.dueDay0.length > 0 && (
-                        <span
-                          title={`${info.dueDay0.length} same-day due`}
-                          className="h-2 w-2 rounded-full bg-day0"
-                        />
-                      )}
-                      {info && info.dueDay3.length > 0 && (
-                        <span
-                          title={`${info.dueDay3.length} 3-day due`}
-                          className="h-2 w-2 rounded-full bg-day3"
-                        />
-                      )}
-                      {info && info.dueWeekly.length > 0 && (
-                        <span
-                          title={`${info.dueWeekly.length} Sunday due`}
-                          className="h-2 w-2 rounded-full bg-weekly"
-                        />
-                      )}
-                      {info && info.learned.length > 0 && info.dueDay0.length === 0 && (
-                        <span
-                          title={`${info.learned.length} logged`}
-                          className="h-2 w-2 rounded-full border border-ink-subtle bg-transparent"
-                        />
-                      )}
-                    </div>
-                  </div>
+                  </span>
                 </button>
               );
             })}
@@ -208,17 +219,21 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
               Sunday weekly
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-4 rounded bg-monthly-solid" />
-              Monthly chapter drop
+              <Telescope className="text-monthly" size={14} />
+              Monthly Sunday
             </span>
           </div>
+          <p className="flex items-center gap-2 border-t border-line px-4 py-3 text-xs text-ink-muted">
+            <Moon size={15} className="shrink-0 text-brass" />
+            Brighter days have more due or completed reviews.
+          </p>
         </section>
 
         {/* Day Inspector */}
-        <aside className="space-y-4">
-          <div className="rounded-2xl border border-line bg-card p-5 shadow-xs">
+        <aside id="lineup" className="scroll-mt-24 space-y-4" aria-live="polite" key={activeDay.date}>
+          <div className="panel animate-fade-up rounded-2xl p-5">
             <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-subtle">
-              Selected day
+              Day lineup
             </p>
             <h2 className="font-display mt-1 text-xl font-normal text-ink">
               {activeDay ? formatLongDate(activeDay.date) : ""}
@@ -231,7 +246,7 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
               >
                 <Repeat2 className="h-4 w-4 shrink-0" />
                 <span>
-                  <strong>{activeDay.monthlyCycle.label}</strong> Monthly Sunday (nearest Sunday to{" "}
+                  <strong>{activeDay.monthlyCycle.label}</strong> Survey Night (nearest Sunday to{" "}
                   {formatCompactDate(activeDay.monthlyCycle.monthEndDate)})
                 </span>
               </Link>
@@ -329,13 +344,19 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
                 )}
               </div>
             )}
+            <a
+              href="#forecast"
+              className="mt-4 inline-block text-sm text-brass underline underline-offset-4 lg:hidden"
+            >
+              Back to calendar
+            </a>
           </div>
         </aside>
       </div>
 
       {/* Bottom Reference Row: Upcoming Monthly Sundays & Recent Revisions */}
       <div className="grid gap-6 md:grid-cols-2">
-        <section className="rounded-2xl border border-line bg-card p-5 shadow-xs">
+        <section className="panel rounded-2xl p-5">
           <h2 className="text-sm font-semibold text-ink">Upcoming Monthly Sundays</h2>
           <p className="mt-0.5 text-xs text-ink-subtle">
             Always the Sunday strictly closest to the final calendar day of each month.
@@ -364,7 +385,7 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
           </ul>
         </section>
 
-        <section className="rounded-2xl border border-line bg-card p-5 shadow-xs">
+        <section className="panel rounded-2xl p-5">
           <h2 className="text-sm font-semibold text-ink">Recent revisions</h2>
           <p className="mt-0.5 text-xs text-ink-subtle">Latest completed checks across all queues.</p>
           {data.recentLogs.length === 0 ? (
@@ -385,12 +406,7 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      <span
-                        className={cn(
-                          "rounded px-1.5 py-0.5 font-mono text-[10px]",
-                          pill.cls,
-                        )}
-                      >
+                      <span className={cn("rounded px-1.5 py-0.5 font-mono text-[10px]", pill.cls)}>
                         {pill.label}
                         {log.weeklyNumber ? ` ${log.weeklyNumber}/4` : ""}
                       </span>

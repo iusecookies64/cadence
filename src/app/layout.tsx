@@ -11,9 +11,11 @@ import "@fontsource/jetbrains-mono/500.css";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ToastProvider } from "@/components/toast-provider";
+import { SoundProvider } from "@/components/sound-provider";
+import { CelestialBackdrop } from "@/components/celestial-backdrop";
 
 export const metadata: Metadata = {
-  title: "Cadence — Spaced Learning & Revision Queues",
+  title: "Cadence — Your Study Orrery",
   description:
     "Track daily study topics across Same-Day, 3-Day, and Sunday weekly revision queues, with strict FIFO monthly chapter rotation.",
 };
@@ -32,7 +34,10 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen bg-paper text-ink antialiased">
         <ThemeProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <SoundProvider>
+            <CelestialBackdrop />
+            <ToastProvider>{children}</ToastProvider>
+          </SoundProvider>
         </ThemeProvider>
       </body>
     </html>
