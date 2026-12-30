@@ -157,19 +157,21 @@ export function LibraryView({ data }: { data: LibraryData }) {
         {regions.map(({ subject, chapters }) => (
           <section
             className={cn(
-              "min-w-0 space-y-3",
+              "row-span-2 grid min-w-0 grid-rows-subgrid gap-y-3",
               chapters.length > 2 ? "col-span-full" : chapters.length === 2 ? "region-pair" : "",
             )}
             key={subject.id}
           >
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="@container flex min-w-0 items-center gap-2">
               <span
                 className={cn(
                   "size-2.5 mx-1 shrink-0 rotate-45 ring-2 ring-brass-line ring-offset-2 ring-offset-card",
                   getSubjectColor(subject.color).dot,
                 )}
               />
-              <h2 className="max-w-full font-display text-[25px] tracking-tight">{subject.name}</h2>
+              <h2 className="min-w-0 flex-1 font-display text-[22px] leading-tight tracking-tight">
+                {subject.name}
+              </h2>
               <button
                 className="icon-btn"
                 aria-label={`Edit ${subject.name}`}
@@ -177,15 +179,19 @@ export function LibraryView({ data }: { data: LibraryData }) {
               >
                 <Pencil size={15} />
               </button>
-              <button
-                className="btn ml-auto min-h-8 border-transparent bg-transparent px-1.5 text-xs"
-                onClick={() => setPanel({ kind: "chapter", subject })}
-              >
-                <Plus size={15} />
-                Chapter
-              </button>
+              {chapters.length > 0 && (
+                <button
+                  className="btn min-h-9 shrink-0 px-2 text-xs text-brass"
+                  aria-label={`Add chapter to ${subject.name}`}
+                  title={`Add chapter to ${subject.name}`}
+                  onClick={() => setPanel({ kind: "chapter", subject })}
+                >
+                  <Plus size={16} />
+                  <span className="hidden @md:inline">Chapter</span>
+                </button>
+              )}
             </div>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,250px),1fr))] gap-4">
+            <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,250px),1fr))] gap-4">
               {chapters.map((c) => {
                 const locked = c.isMonthlyEligible;
                 return (
@@ -220,9 +226,11 @@ export function LibraryView({ data }: { data: LibraryData }) {
               })}
               {!chapters.length && (
                 <button
-                  className="min-h-28 rounded-2xl border border-dashed border-line-strong text-sm text-ink-muted hover:bg-card"
+                  className="flex min-h-24 items-center justify-center gap-2 rounded-lg border border-dashed border-line-strong text-sm text-ink-muted transition hover:border-brass hover:bg-card hover:text-brass"
+                  aria-label={`Add your first chapter to ${subject.name}`}
                   onClick={() => setPanel({ kind: "chapter", subject })}
                 >
+                  <Plus size={16} className="text-brass" />
                   Add your first chapter
                 </button>
               )}
