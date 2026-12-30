@@ -12,29 +12,24 @@
   color-scheme: light;
 
   /* Surfaces */
-  --paper: #f3eee2;
-  --linen: #ebe4d3;
-  --card: #fbf8f1;
-  --card-glass: rgba(251, 248, 241, 0.78);
-  --rail-glass: rgba(239, 233, 218, 0.72);
+  --paper: #f7ebd0;
+  --linen: #ebdbb9;
+  --card: #fff7e3;
+  --card-glass: rgba(255, 249, 228, 0.54);
 
   /* Ink */
   --ink: #1d1b22;
   --ink-hover: #2f2c36;
   --ink-muted: #59545f;
-  --ink-subtle: #766f61;
-  --line: #e0d7c3;
-  --line-strong: #cdc1a6;
+  --ink-subtle: #665b4d;
+  --line: #d8c5a2;
+  --line-strong: #bda272;
 
   /* Celestial chrome */
-  --brass: #9a6f22;
+  --brass: #865918;
   --brass-bright: #c18f35;
   --brass-soft: #f4e9cf;
-  --brass-line: #e3cf9f;
-  --chart-line: rgba(80, 64, 34, 0.11);
-  --chart-line-strong: rgba(80, 64, 34, 0.2);
-  --star: rgba(52, 44, 30, 0.55);
-  --vignette: rgba(120, 96, 52, 0.1);
+  --brass-line: #d3b67c;
 
   --popover: #1d1b22;
   --popover-line: #36323f;
@@ -76,31 +71,26 @@
 html.dark {
   color-scheme: dark;
 
-  --paper: #080a13;
-  --linen: #0d101c;
-  --card: #121626;
-  --card-glass: rgba(17, 21, 37, 0.72);
-  --rail-glass: rgba(11, 14, 26, 0.66);
+  --paper: #060f22;
+  --linen: #0b1930;
+  --card: #102344;
+  --card-glass: rgba(9, 22, 47, 0.68);
 
-  --ink: #eee7d7;
+  --ink: #fff3d7;
   --ink-hover: #ddd5c3;
-  --ink-muted: #b2ac9e;
-  --ink-subtle: #a19eb0;
-  --line: #222741;
-  --line-strong: #343b5c;
+  --ink-muted: #ced6e3;
+  --ink-subtle: #abbad0;
+  --line: #304464;
+  --line-strong: #4a627f;
 
-  --brass: #e2b764;
+  --brass: #ffda8c;
   --brass-bright: #f4cd83;
-  --brass-soft: #241e12;
-  --brass-line: #4e4022;
-  --chart-line: rgba(180, 190, 255, 0.07);
-  --chart-line-strong: rgba(180, 190, 255, 0.13);
-  --star: rgba(240, 232, 210, 0.9);
-  --vignette: rgba(0, 0, 0, 0.55);
+  --brass-soft: #322933;
+  --brass-line: #856237;
 
-  --popover: #1a1f33;
-  --popover-line: #333a5a;
-  --popover-ink: #f3eee2;
+  --popover: #0b1a34;
+  --popover-line: #b18e59;
+  --popover-ink: #f7ebd0;
 
   --day0: #f2b755;
   --day0-soft: #2a2114;
@@ -135,6 +125,7 @@ html.dark {
 }
 
 @theme inline {
+  --font-game: "Cinzel", Georgia, serif;
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
@@ -217,7 +208,8 @@ html {
 
 /* Small-caps, letter-spaced chart labels — like the engraved captions on an atlas plate. */
 .atlas-label {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-weight: 600;
   font-size: 10.5px;
   line-height: 1.2;
   letter-spacing: 0.18em;
@@ -225,19 +217,12 @@ html {
   color: var(--ink-subtle);
 }
 
-/* Translucent "glass plate" panel that lets the sky show through. */
+/* Inset panels inside the game menus. */
 .panel {
   background: var(--card-glass);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-panel);
-  backdrop-filter: blur(14px) saturate(1.15);
-  -webkit-backdrop-filter: blur(14px) saturate(1.15);
-}
-
-.rail {
-  background: var(--rail-glass);
-  backdrop-filter: blur(18px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  border-radius: 8px;
 }
 
 /* Brass gradient text for ranks / highlights. */
@@ -334,10 +319,6 @@ html {
   transform-box: fill-box;
 }
 
-.animate-orbit-slow {
-  animation: orbit-spin 240s linear infinite;
-}
-
 @keyframes pulse-glow {
   0%,
   100% {
@@ -408,19 +389,28 @@ li {
 }
 @layer components {
   .btn {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-line bg-card px-4 py-2 text-[13px] font-medium text-ink transition hover:border-line-strong hover:bg-linen active:scale-[0.98];
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-line-strong bg-card px-4 py-2 text-[13px] font-medium text-ink transition hover:border-line-strong hover:bg-linen active:scale-[0.98];
   }
   .btn-primary {
-    @apply border-ink bg-ink text-paper hover:bg-ink-hover hover:border-ink-hover dark:border-brass dark:bg-brass dark:text-[#181524] dark:hover:bg-brass-bright;
+    background: linear-gradient(#ffecad, #f8c973 46%, #e4a44c 94%, #cb8735);
+    border-color: #ffda8f;
+    box-shadow: inset 0 1px 2px #fffac2, 0 0 0 1px #a36b25, 0 3px 0 #84531f, 0 5px 12px #180c0829;
+    color: #392006;
+    font-weight: 600;
+    text-shadow: 0 1px #ffecad;
+  }
+  .btn-primary:hover:enabled {
+    filter: brightness(1.08);
+    border-color: #fff1bf;
   }
   .icon-btn {
     @apply grid size-9 shrink-0 place-items-center rounded-lg text-ink-muted transition hover:bg-linen hover:text-ink;
   }
   .field {
-    @apply min-h-11 w-full min-w-0 rounded-xl border border-line-strong bg-card px-3 py-2.5 text-sm text-ink outline-none transition focus:border-brass focus:ring-2 focus:ring-brass/15;
+    @apply min-h-11 w-full min-w-0 rounded-md border border-line-strong bg-card px-3 py-2.5 text-sm text-ink outline-none transition focus:border-brass focus:ring-2 focus:ring-brass/15;
   }
   .page-title {
-    @apply font-serif text-[40px] leading-none tracking-tight sm:text-[46px];
+    @apply font-game text-2xl leading-tight sm:text-[32px];
   }
 }
 html:has(.cadence-dialog[open]) {
@@ -433,7 +423,7 @@ html:has(.cadence-dialog[open]) {
   margin: auto;
   width: min(94vw, 510px);
   max-height: 92dvh;
-  border-radius: 22px;
+  border-radius: 9px;
   box-shadow: 0 25px 90px #07081040;
   animation: fade-up 0.25s ease-out;
   overscroll-behavior: contain;
@@ -456,7 +446,7 @@ html:has(.cadence-dialog[open]) {
 }
 .cadence-dialog.run {
   width: 100%;
-  background: radial-gradient(ellipse at 50% 35%, var(--brass-soft), transparent 65%), var(--paper);
+  background: #040f24b0;
   border: 0;
 }
 @keyframes enter-sheet {
@@ -471,59 +461,11 @@ html:has(.cadence-dialog[open]) {
 .fixed-star {
   filter: drop-shadow(0 0 4px var(--brass-bright));
 }
-.auth-sky {
-  background: radial-gradient(ellipse at 27% 45%, var(--brass-soft), transparent 48%);
-}
-.dark .auth-sky {
-  background: radial-gradient(ellipse at 27% 45%, #34325050, transparent 60%);
-}
-.auth-plate {
-  width: min(48vw, 76vh, 720px);
-}
-.auth-card {
-  box-shadow:
-    inset 0 0 0 5px var(--card),
-    inset 0 0 0 6px var(--line),
-    0 20px 65px -20px #36210f35;
-}
-@media (max-width: 1023px) {
-  .auth-plate {
-    position: absolute;
-    width: min(880px, 140vw);
-    min-width: 665px;
-    top: 47%;
-    transform: translateY(-50%);
-  }
-  .auth-card {
-    background: color-mix(in srgb, var(--card) 96%, transparent);
-  }
-}
-
-.orrery-field {
-  background: radial-gradient(circle at center, var(--brass-soft), transparent 62%), var(--card-glass);
-}
-.orrery-field::before,
-.orrery-field::after {
-  content: "✦";
-  color: var(--brass);
-  opacity: 0.68;
-  position: absolute;
-  top: 18px;
-  left: 22px;
-}
-.orrery-field::after {
-  inset: auto 22px 18px auto;
-}
-.dark .orrery-field {
-  background:
-    radial-gradient(circle at center, #41333360, transparent 45%),
-    radial-gradient(circle at center, #1f223d, #0b0e1c);
-}
 .orbit-chart {
   container-type: inline-size;
 }
 .planet-track {
-  animation: orbit-spin 170s linear infinite;
+  animation: orbit-spin var(--period) linear infinite;
   transition: opacity 0.2s;
 }
 .orbit-chart[data-paused="true"] .planet-track,
@@ -540,7 +482,7 @@ html:has(.cadence-dialog[open]) {
   transform: translate(-50%, -50%);
   display: grid;
   place-items: center;
-  width: calc(var(--diameter) + 16px);
+  width: var(--target);
   aspect-ratio: 1;
   border-radius: 50%;
 }
@@ -614,24 +556,6 @@ html:has(.cadence-dialog[open]) {
 }
 .igniting .planet-face {
   animation: birth 1.1s ease-out both;
-}
-.orbit-filter {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  text-align: left;
-  margin-inline: -8px;
-  padding: 10px 8px;
-  border-radius: 12px;
-  border: 1px solid transparent;
-  transition: background 0.2s;
-}
-.orbit-filter:hover {
-  background: var(--linen);
-}
-.orbit-filter[aria-pressed="true"] {
-  background: var(--brass-soft);
-  border-color: var(--brass-line);
 }
 .cadence-meter span {
   width: 4px;
@@ -715,11 +639,6 @@ html:has(.cadence-dialog[open]) {
     stroke-dashoffset: 0;
   }
 }
-.survey-sky {
-  --brass: #e7bd73;
-  --card: #121830;
-  background: radial-gradient(ellipse at 70% 100%, #343869, transparent 65%), #13172b;
-}
 .survey-card {
   animation: deal 0.47s cubic-bezier(0.25, 0.7, 0.2, 1) both;
 }
@@ -790,34 +709,6 @@ html:has(.cadence-dialog[open]) {
 @media (min-width: 1210px) {
   .atlas-regions {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@media (max-width: 1023px) {
-  .orbit-filter {
-    margin-inline: 0;
-    padding: 6px 2px;
-    gap: 4px;
-    justify-content: center;
-  }
-  .orbit-filter svg:first-child {
-    width: 20px;
-    height: 20px;
-  }
-  .orbit-filter svg:last-child,
-  .orbit-filter span span:nth-child(2) {
-    display: none;
-  }
-  .orbit-filter > span {
-    flex: initial;
-    font-size: 13px;
-  }
-  .orbit-filter span span {
-    font-size: 12px;
-  }
-}
-@media (max-width: 374px) {
-  .orbit-filter svg:first-child {
-    display: none;
   }
 }
 .cadence-dialog.run {

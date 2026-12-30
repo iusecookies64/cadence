@@ -76,17 +76,18 @@ export function LibraryView({ data }: { data: LibraryData }) {
   const { stats } = data;
 
   return (
-    <div className="space-y-7">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-2">
-          <p className="atlas-label">
-            {stats.subjectCount} subjects · {stats.chapterCount} chapters
-          </p>
-          <h1 className="page-title">Star Atlas</h1>
-          <p className="text-sm text-ink-muted">
-            {stats.solidifiedTopics} of {stats.topicCount} topics solidified ·{" "}
-            {stats.monthlyReadyChapters} chapters in rotation
-          </p>
+    <div className="space-y-5">
+      <header className="station-head">
+        <div className="station-heading">
+          <span className="station-seal" aria-hidden="true">
+            <Library size={27} strokeWidth={1.45} />
+          </span>
+          <div>
+            <p className="atlas-label">
+              {stats.subjectCount} subjects · {stats.chapterCount} chapters
+            </p>
+            <h1 className="page-title">Star Atlas</h1>
+          </div>
         </div>
         <button className="btn btn-primary" onClick={() => setPanel({ kind: "subject" })}>
           <Plus size={16} />
@@ -95,6 +96,17 @@ export function LibraryView({ data }: { data: LibraryData }) {
       </header>
       {!!stats.subjectCount && (
         <div className="flex flex-wrap gap-3">
+          <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
+            <Sparkles size={15} className="text-brass" />
+            {stats.solidifiedTopics} of {stats.topicCount} topics solidified
+            <span className="relative h-1.5 min-w-16 flex-1 overflow-hidden rounded-full bg-line">
+              <span
+                className="absolute inset-y-0 left-0 bg-brass-bright"
+                style={{ width: (100 * stats.solidifiedTopics) / (stats.topicCount || 1) + "%" }}
+              />
+            </span>
+            {stats.monthlyReadyChapters} chapters in rotation
+          </div>
           <label className="relative min-w-48 flex-1">
             <Search size={16} className="absolute top-3.5 left-3 text-ink-subtle" />
             <input
@@ -122,7 +134,7 @@ export function LibraryView({ data }: { data: LibraryData }) {
       )}
       {!regions.length && (
         <div className="panel grid justify-items-center gap-3 rounded-2xl p-8 text-center">
-          <div className="h-24 text-brass">
+          <div className="chapter-sky relative h-28 w-full max-w-sm rounded-lg">
             <Constellation topics={[]} />
           </div>
           <h2 className="font-display text-2xl">
@@ -152,7 +164,10 @@ export function LibraryView({ data }: { data: LibraryData }) {
           >
             <div className="flex flex-wrap items-center gap-1.5">
               <span
-                className={cn("size-3 shrink-0 rounded-full", getSubjectColor(subject.color).dot)}
+                className={cn(
+                  "size-2.5 mx-1 shrink-0 rotate-45 ring-2 ring-brass-line ring-offset-2 ring-offset-card",
+                  getSubjectColor(subject.color).dot,
+                )}
               />
               <h2 className="max-w-full font-display text-[25px] tracking-tight">{subject.name}</h2>
               <button
@@ -182,14 +197,11 @@ export function LibraryView({ data }: { data: LibraryData }) {
                     )}
                     onClick={() => setPanel({ kind: "chapter", subject, chapter: c })}
                   >
-                    <div
-                      className={cn(
-                        "relative h-32 w-full border-b border-line p-2 text-monthly",
-                        locked ? "bg-brass-soft/55 text-brass" : "bg-monthly-soft/40",
-                      )}
-                    >
+                    <div className="chapter-sky relative h-32 w-full p-2">
                       <Constellation topics={c.topics} locked={locked} />
-                      {locked && <LockKeyhole className="absolute top-3 right-3" size={14} />}
+                      {locked && (
+                        <Star fill="currentColor" className="absolute top-3 right-3" size={14} />
+                      )}
                     </div>
                     <div className="w-full space-y-2 p-4">
                       <div className="flex items-start justify-between gap-2">
@@ -232,8 +244,9 @@ export function LibraryView({ data }: { data: LibraryData }) {
             return (
               <div key={a.name} className="flex flex-col items-center gap-2 py-2 text-center">
                 <div
+                  data-earned={a.earned}
                   className={cn(
-                    "grid size-14 place-items-center rounded-full border border-double outline-1 outline-offset-4",
+                    "atlas-medal grid size-14 place-items-center rounded-full border border-double outline-1 outline-offset-4",
                     a.earned
                       ? "glow-brass border-brass bg-brass-soft text-brass outline-brass-line"
                       : "border-line-strong text-ink-subtle outline-line",
@@ -288,7 +301,8 @@ function AtlasPanel({ panel, close }: { panel: Panel; close: () => void }) {
     setBusy(true);
     try {
       if (action === "delete") await save(path, undefined, "DELETE");
-      else await save(path, action === "save" ? fields : { status: action }, item ? "PATCH" : "POST");
+      else
+        await save(path, action === "save" ? fields : { status: action }, item ? "PATCH" : "POST");
       showToast({
         message:
           action === "delete"
@@ -315,10 +329,15 @@ function AtlasPanel({ panel, close }: { panel: Panel; close: () => void }) {
   }
   return (
     <>
-      <Dialog kind="sheet" label={`${item ? "Edit" : "New"} ${panel.kind}`} close={close} busy={busy}>
+      <Dialog
+        kind="sheet"
+        label={`${item ? "Edit" : "New"} ${panel.kind}`}
+        close={close}
+        busy={busy}
+      >
         {chapter && (
           <div className="rounded-xl bg-paper p-4">
-            <div className="h-28 text-brass">
+            <div className="chapter-sky relative mb-3 h-28 rounded-lg">
               <Constellation topics={chapter.topics} locked={chapter.isMonthlyEligible} />
             </div>
             <p className="text-sm font-medium">
@@ -403,7 +422,11 @@ function AtlasPanel({ panel, close }: { panel: Panel; close: () => void }) {
                   </button>
                 </>
               ) : (
-                <button className="btn text-weekly" disabled={busy} onClick={() => update("completed")}>
+                <button
+                  className="btn text-weekly"
+                  disabled={busy}
+                  onClick={() => update("completed")}
+                >
                   <Check size={16} />
                   {chapter.status === "retired" ? "Restore" : "Mark completed"}
                 </button>
@@ -444,7 +467,9 @@ function AtlasPanel({ panel, close }: { panel: Panel; close: () => void }) {
                         Learned {formatCompactDate(t.learnedDate)}
                         {t.nextDueDate && ` · Due ${formatCompactDate(t.nextDueDate)}`}
                       </p>
-                      {t.notes && <p className="mt-1 line-clamp-2 text-xs text-ink-muted">{t.notes}</p>}
+                      {t.notes && (
+                        <p className="mt-1 line-clamp-2 text-xs text-ink-muted">{t.notes}</p>
+                      )}
                     </div>
                     <Pencil size={14} className="shrink-0" />
                   </button>
@@ -454,7 +479,9 @@ function AtlasPanel({ panel, close }: { panel: Panel; close: () => void }) {
           </>
         )}
       </Dialog>
-      {editing && <TopicEditor topic={editing} close={() => setEditing(undefined)} onSaved={close} />}
+      {editing && (
+        <TopicEditor topic={editing} close={() => setEditing(undefined)} onSaved={close} />
+      )}
     </>
   );
 }

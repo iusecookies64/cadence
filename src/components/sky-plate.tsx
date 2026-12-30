@@ -1,7 +1,5 @@
 import { useId } from "react";
-
-// The illustration and the interactive layer share a 620-unit square.
-export const radii = { day0: 105, day3: 166, weekly: 229, solidified: 277 };
+import { radii } from "@/lib/orbit-layout";
 
 export function polar(degrees: number, radius: number) {
   const angle = (degrees * Math.PI) / 180;
@@ -84,7 +82,13 @@ function Planet({ index, texture }: { index: number; texture: string }) {
   );
 }
 
-export function SkyPlate({ decorative = false, fixed = 0 }: { decorative?: boolean; fixed?: number }) {
+export function SkyPlate({
+  decorative = false,
+  fixed = 0,
+}: {
+  decorative?: boolean;
+  fixed?: number;
+}) {
   const uid = useId();
   const texture = uid + "grain";
   return (
@@ -95,7 +99,12 @@ export function SkyPlate({ decorative = false, fixed = 0 }: { decorative?: boole
     >
       <defs>
         <filter id={texture}>
-          <feTurbulence type="fractalNoise" baseFrequency=".63" numOctaves="3" stitchTiles="stitch" />
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency=".63"
+            numOctaves="3"
+            stitchTiles="stitch"
+          />
           <feColorMatrix type="saturate" values="0" />
         </filter>
         <radialGradient id={uid + "sun"} cx=".35" cy=".32" r=".72">
@@ -113,6 +122,48 @@ export function SkyPlate({ decorative = false, fixed = 0 }: { decorative?: boole
           <circle r="38" />
         </clipPath>
       </defs>
+      {!decorative && (
+        <g>
+          <defs>
+            <radialGradient id={uid + "sky"} cx=".5" cy=".48" r=".55">
+              <stop stopColor="#344875" />
+              <stop offset=".28" stopColor="#112850" />
+              <stop offset=".71" stopColor="#0d2344" />
+              <stop offset=".9" stopColor="#050f2a" />
+              <stop offset="1" stopColor="#061328" />
+            </radialGradient>
+            <linearGradient id={uid + "rim"} x2=".7" y2="1">
+              {[
+                "#815025",
+                "#eda94c",
+                "#fff1a7",
+                "#a85e26",
+                "#643012",
+                "#f6bb62",
+                "#ffeda2",
+                "#98501f",
+              ].map((color, i) => (
+                <stop key={color} offset={i / 7} stopColor={color} />
+              ))}
+            </linearGradient>
+          </defs>
+          <circle r="295" fill={`url(#${uid}sky)`} />
+          <circle r="294" fill="none" stroke={`url(#${uid}rim)`} strokeWidth="9" />
+          <circle r="292" fill="none" stroke="#351a0c" strokeWidth="1.4" />
+          <circle r="263" fill="none" stroke={`url(#${uid}rim)`} strokeWidth="3" />
+          {Array.from({ length: 8 }, (_, i) => (
+            <g key={i} transform={`rotate(${i * 45 + 22.5})`}>
+              <path
+                d="M-11 -293 0 -280 11 -293 0 -306Z"
+                fill="#142441"
+                stroke="#d9a559"
+                strokeWidth="1.6"
+              />
+              <path d="M-5 -293 0 -286 5 -293 0 -300Z" fill="#ffdb8b" />
+            </g>
+          ))}
+        </g>
+      )}
       <g fill="none" stroke="var(--brass)" strokeWidth=".85">
         {[0, 30, 60, 90, 120, 150].map((angle) => (
           <path
@@ -145,9 +196,9 @@ export function SkyPlate({ decorative = false, fixed = 0 }: { decorative?: boole
             <g key={stage}>
               <circle
                 r={r}
-                opacity=".78"
+                opacity=".9"
                 stroke={decorative ? "var(--brass)" : `var(--${stage})`}
-                strokeWidth="1.2"
+                strokeWidth={decorative ? 1.2 : 1.9}
               />
               <circle r={r - 5} opacity=".34" strokeDasharray="1 5" />
             </g>
@@ -176,7 +227,9 @@ export function SkyPlate({ decorative = false, fixed = 0 }: { decorative?: boole
         })}
         {Array.from({ length: Math.min(fixed, 120) }, (_, i) => {
           const { x, y } = polar(i * 137.51, radii.solidified);
-          return <path key={i} d={sparkle} transform={`translate(${x} ${y})`} className="fixed-star" />;
+          return (
+            <path key={i} d={sparkle} transform={`translate(${x} ${y})`} className="fixed-star" />
+          );
         })}
       </g>
       <g transform={decorative ? "scale(1.16)" : undefined}>
@@ -240,7 +293,13 @@ export function StarPattern() {
         "965,628 997,577 1050,614 1119,576 1140,492",
       ].map((points) => (
         <g key={points} fill="var(--brass)">
-          <polyline points={points} fill="none" stroke="var(--brass)" opacity=".4" strokeWidth=".75" />
+          <polyline
+            points={points}
+            fill="none"
+            stroke="var(--brass)"
+            opacity=".4"
+            strokeWidth=".75"
+          />
           {points.split(" ").map((p, i) => (
             <path d={sparkle} key={i} transform={`translate(${p}) scale(.7)`} />
           ))}

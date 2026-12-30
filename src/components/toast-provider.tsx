@@ -95,7 +95,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {children}
         <div
           aria-live="polite"
-          className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex flex-col items-center gap-2 px-4 md:bottom-6"
+          className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex flex-col items-center gap-2 px-4 md:bottom-28"
         >
           <AnimatePresence initial={false}>
             {toasts.map((toast) => (
@@ -107,14 +107,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 exit={{ opacity: 0, y: 8, scale: 0.97, transition: { duration: 0.15 } }}
                 transition={{ type: "spring", stiffness: 460, damping: 32 }}
                 className={cn(
-                  "pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl border px-4 py-2.5 text-sm shadow-2xl shadow-black/25 backdrop-blur-xl",
+                  "pointer-events-auto flex max-w-md items-center gap-3 rounded-md border px-4 py-2.5 text-sm shadow-2xl shadow-black/25 backdrop-blur-xl",
                   toast.tone === "error"
                     ? "border-[#6E261B] bg-[#3E1610]/95 text-[#FDECE9]"
                     : "border-popover-line bg-popover/95 text-popover-ink",
                 )}
               >
-                {toast.tone !== "error" && <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#F4CD83]" />}
-                <span className="leading-snug">{toast.message}</span>
+                {toast.tone !== "error" && (
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#F4CD83]" />
+                )}
+                <span className="leading-snug [overflow-wrap:anywhere]">{toast.message}</span>
                 {toast.onUndo && (
                   <button
                     type="button"

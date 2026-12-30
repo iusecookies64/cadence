@@ -61,37 +61,35 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
   const activeDay = data.days[selectedDate] ?? data.days[defaultSelected];
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-subtle">
-            Star Chart · Revision forecast
-          </p>
-          <h1 className="page-title">
-            {MONTH_NAMES[data.month - 1]} {data.year}
-          </h1>
+    <div className="space-y-5">
+      <header className="station-head">
+        <div className="station-heading">
+          <span className="station-seal" aria-hidden="true">
+            <Moon size={27} strokeWidth={1.45} />
+          </span>
+          <div>
+            <p className="atlas-label">Star Chart · Forecast</p>
+            <h1 className="page-title">
+              {MONTH_NAMES[data.month - 1]} {data.year}
+            </h1>
+          </div>
         </div>
 
-        <div className="inline-flex items-center justify-between gap-1 rounded-xl border border-line bg-card p-1 shadow-xs">
+        <div className="flex items-center justify-between gap-2 max-sm:w-full">
           <Link
             href={`/schedule?year=${prevMonth.y}&month=${prevMonth.m}`}
             aria-label="Previous month"
-            className="rounded-lg p-2 text-ink-muted transition hover:bg-paper hover:text-ink"
+            className="btn"
           >
             <ChevronLeft className="h-4 w-4" />
           </Link>
-          <Link
-            href="/schedule"
-            onClick={() => setSelectedDate(data.today)}
-            className="rounded-lg px-3 py-1.5 text-xs font-medium text-ink transition hover:bg-paper"
-          >
+          <Link href="/schedule" onClick={() => setSelectedDate(data.today)} className="btn">
             Today
           </Link>
           <Link
             href={`/schedule?year=${nextMonth.y}&month=${nextMonth.m}`}
             aria-label="Next month"
-            className="rounded-lg p-2 text-ink-muted transition hover:bg-paper hover:text-ink"
+            className="btn"
           >
             <ChevronRight className="h-4 w-4" />
           </Link>
@@ -100,7 +98,7 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
 
       <div
         id="forecast"
-        className="grid scroll-mt-20 gap-6 lg:grid-cols-[1.65fr_minmax(245px,1fr)] lg:items-start"
+        className="grid grid-cols-1 scroll-mt-20 gap-6 lg:grid-cols-[1.65fr_minmax(245px,1fr)] lg:items-start"
       >
         {/* Calendar Matrix */}
         <section className="overflow-hidden panel rounded-2xl">
@@ -141,6 +139,7 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
                 <button
                   key={dateStr}
                   type="button"
+                  aria-current={isToday ? "date" : undefined}
                   aria-pressed={isSelected}
                   aria-label={label}
                   title={label}
@@ -163,16 +162,16 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
                     } as CSSProperties
                   }
                   className={cn(
-                    "chart-day relative flex min-h-[66px] flex-col items-center justify-between gap-1 px-0.5 py-2 text-center transition sm:min-h-[82px]",
+                    "chart-day relative flex min-h-14 flex-col items-center justify-between gap-0.5 px-0.5 py-1 text-center transition sm:min-h-16",
                     !inMonth && "opacity-55",
                     isSunday && "bg-weekly-soft/35",
-                    isSelected ? "bg-brass-soft/45 ring-2 ring-inset ring-brass" : "hover:bg-paper/85",
+                    !isSelected && "hover:bg-paper/85",
                   )}
                 >
                   <span
                     className={cn(
                       "grid size-6 place-items-center rounded-full font-mono text-xs",
-                      isToday && "bg-ink font-semibold text-paper",
+                      isToday && "font-semibold",
                     )}
                   >
                     {dayNum}
@@ -195,7 +194,9 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
                   <span className="flex h-1.5 items-end gap-0.5 sm:gap-1">
                     {info.dueDay0.length > 0 && <span className="size-1.5 rounded-full bg-day0" />}
                     {info.dueDay3.length > 0 && <span className="size-1.5 rounded-full bg-day3" />}
-                    {info.dueWeekly.length > 0 && <span className="size-1.5 rounded-full bg-weekly" />}
+                    {info.dueWeekly.length > 0 && (
+                      <span className="size-1.5 rounded-full bg-weekly" />
+                    )}
                     {info.learned.length > 0 && !info.dueDay0.length && (
                       <span className="size-1.5 rounded-full border border-ink-subtle" />
                     )}
@@ -230,11 +231,14 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
         </section>
 
         {/* Day Inspector */}
-        <aside id="lineup" className="scroll-mt-24 space-y-4" aria-live="polite" key={activeDay.date}>
+        <aside
+          id="lineup"
+          className="scroll-mt-24 space-y-4"
+          aria-live="polite"
+          key={activeDay.date}
+        >
           <div className="panel animate-fade-up rounded-2xl p-5">
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-subtle">
-              Day lineup
-            </p>
+            <p className="atlas-label">Day lineup</p>
             <h2 className="font-display mt-1 text-xl font-normal text-ink">
               {activeDay ? formatLongDate(activeDay.date) : ""}
             </h2>
@@ -355,9 +359,9 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
       </div>
 
       {/* Bottom Reference Row: Upcoming Monthly Sundays & Recent Revisions */}
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <section className="panel rounded-2xl p-5">
-          <h2 className="text-sm font-semibold text-ink">Upcoming Monthly Sundays</h2>
+          <h2 className="font-display text-xl text-ink">Upcoming Monthly Sundays</h2>
           <p className="mt-0.5 text-xs text-ink-subtle">
             Always the Sunday strictly closest to the final calendar day of each month.
           </p>
@@ -386,8 +390,10 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
         </section>
 
         <section className="panel rounded-2xl p-5">
-          <h2 className="text-sm font-semibold text-ink">Recent revisions</h2>
-          <p className="mt-0.5 text-xs text-ink-subtle">Latest completed checks across all queues.</p>
+          <h2 className="font-display text-xl text-ink">Recent revisions</h2>
+          <p className="mt-0.5 text-xs text-ink-subtle">
+            Latest completed checks across all queues.
+          </p>
           {data.recentLogs.length === 0 ? (
             <p className="mt-4 text-xs text-ink-subtle">
               Once you mark a topic or monthly chapter revised, your activity will appear here.
@@ -397,7 +403,7 @@ export function ScheduleView({ data }: { data: ScheduleData }) {
               {data.recentLogs.slice(0, 8).map((log) => {
                 const pill = STAGE_PILL[log.stage] ?? STAGE_PILL.day0;
                 return (
-                  <li key={log.id} className="flex items-center justify-between gap-2 py-2.5">
+                  <li key={log.id} className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
                     <div className="min-w-0">
                       <p className="truncate font-medium text-ink">{log.titleSnapshot}</p>
                       <p className="truncate text-[11px] text-ink-subtle">

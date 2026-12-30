@@ -5,7 +5,7 @@ Cadence is a spaced revision tracker built with Next.js, PostgreSQL and Drizzle.
 ## Using Cadence
 
 - **Launch** opens with `N`, `Ctrl+K` or `⌘K`. Enter a topic, select a chapter or create one, and optionally add a note or change the learned date. Use the arrow keys and Enter in chapter search.
-- **Orrery** shows due topics by stage. Color identifies the subject, a warm pulse marks overdue topics, and the four marks on the Sunday orbit track completed passes. Select a topic to revise or edit it. Use the stage filters to focus on one queue, or switch to List.
+- **Orrery** shows due topics by stage. Color identifies the subject, a warm pulse marks overdue topics, and the four marks on the Sunday orbit track completed passes. Select a planet to revise or edit its topic. As orbits fill up, planets shrink and then group together based on the available space. Open a numbered planet to see the topics inside. Use the stage filters to focus on one queue, or switch to Topic list. Upcoming shows scheduled reviews. Logbook shows daily activity and your streak.
 - **Revision Run** starts with the oldest due topic in the selected queues. Press Space or → to revise, S to skip and Z to undo the last action. On touchscreens swipe right to revise or left to skip. Each revision saves immediately. Skipped topics remain due.
 - **Star Atlas** groups chapters by subject. Open a chapter to manage its topics, mark it complete, reopen it or retire it. A gold outline indicates eligibility for monthly rotation.
 - **Survey Night** shows pending chapters and the order of the next batch. **Star Chart** shows scheduled dates, past reviews and upcoming Monthly Sundays.

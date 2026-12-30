@@ -2,23 +2,32 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Check, RotateCcw, Trash2 } from "lucide-react";
+import { Pencil, Check, RotateCcw, Trash2 } from "lucide-react";
 import { save, errorMessage } from "@/lib/client-api";
 import { getSubjectColor } from "@/lib/colors";
 import type { ChapterTopicMiniDTO, QueueTopicDTO } from "@/lib/queries";
 import { formatRelativeDue, formatCompactDate, WEEKLY_TARGET_REVIEWS } from "@/lib/schedule";
 import { useToast } from "./toast-provider";
+import { useObservatory } from "./launch";
+import { cn } from "@/lib/utils";
 import { Dialog } from "./dialog";
 
 export const stages = ["day0", "day3", "weekly"] as const;
 export type Stage = (typeof stages)[number];
-export const labels = { day0: "Same-Day", day3: "3-Day", weekly: "Sunday", solidified: "Solidified" };
+export const labels = {
+  day0: "Same-Day",
+  day3: "3-Day",
+  weekly: "Sunday",
+  solidified: "Solidified",
+};
 
 export function TopicInfo({ topic, today }: { topic: QueueTopicDTO; today: string }) {
   const due = topic.nextDueDate && formatRelativeDue(topic.nextDueDate, today);
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-relaxed text-ink-muted">
-      <span className={`inline-block size-2 rounded-full ${getSubjectColor(topic.subjectColor).dot}`} />
+      <span
+        className={`inline-block size-2 rounded-full ${getSubjectColor(topic.subjectColor).dot}`}
+      />
       <span>
         {topic.subjectName} / {topic.chapterName}
       </span>
@@ -131,5 +140,62 @@ export function TopicEditor({
         </button>
       </div>
     </Dialog>
+  );
+}
+
+export function TopicList({
+  items,
+  today,
+  busy,
+  complete,
+  edit,
+}: {
+  items: QueueTopicDTO[];
+  today: string;
+  busy: boolean;
+  complete: (topic: QueueTopicDTO) => void;
+  edit: (topic: QueueTopicDTO) => void;
+}) {
+  const { launchedId } = useObservatory();
+  return (
+    <ul className="divide-y divide-line">
+      {items.map((topic) => (
+        <li
+          className={cn(
+            "flex items-start gap-2 py-4 sm:gap-3 sm:px-3",
+            launchedId === topic.id && "bg-brass-soft",
+          )}
+          key={topic.id}
+        >
+          <button
+            disabled={busy}
+            title="Mark revised"
+            aria-label={`Mark "${topic.title}" revised`}
+            className="grid size-9 shrink-0 place-items-center rounded-full border border-line-strong text-ink-subtle/70 hover:border-weekly hover:bg-weekly-soft hover:text-weekly"
+            onClick={() => complete(topic)}
+          >
+            <Check size={16} />
+          </button>
+          <div className="min-w-0 flex-1 space-y-1 [overflow-wrap:anywhere]">
+            <p className="text-sm font-medium">{topic.title}</p>
+            <TopicInfo topic={topic} today={today} />
+            {topic.notes && (
+              <details className="mt-2 text-xs text-ink-muted">
+                <summary>Note</summary>
+                <p className="py-2 whitespace-pre-wrap">{topic.notes}</p>
+              </details>
+            )}
+          </div>
+          <button
+            className="icon-btn"
+            disabled={busy}
+            aria-label={`Edit "${topic.title}"`}
+            onClick={() => edit(topic)}
+          >
+            <Pencil size={15} />
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

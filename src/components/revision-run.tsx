@@ -2,14 +2,16 @@
 
 import { useState, useEffect, useRef } from "react";
 
-import { Check, ChevronRight, RotateCcw, SkipForward, X } from "lucide-react";
+import { Moon, Orbit, Sun, Check, ChevronRight, RotateCcw, SkipForward, X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import type { QueueTopicDTO } from "@/lib/queries";
 import { errorMessage, revise, undoReview } from "@/lib/client-api";
 import { useSound } from "./sound-provider";
+import { Filigree } from "./brand-mark";
 import { Dialog } from "./dialog";
 import { labels, TopicInfo } from "./topic";
-import { polar, radii, SkyPlate } from "./sky-plate";
+import { radii } from "@/lib/orbit-layout";
+import { polar, SkyPlate } from "./sky-plate";
 
 type Step = { topic: QueueTopicDTO; result?: Awaited<ReturnType<typeof revise>> };
 
@@ -33,6 +35,7 @@ export function RevisionRun({
   const reduce = useReducedMotion();
 
   const current = deck[steps.length];
+  const Emblem = current?.stage === "weekly" ? Moon : current?.stage === "day3" ? Orbit : Sun;
   const completed = steps.filter((s) => s.result);
   const points = completed.reduce((sum, s) => sum + (s.result?.points ?? 0), 0);
   const chain = steps.reduce((n, s) => (s.result ? n + 1 : 0), 0);
@@ -90,10 +93,10 @@ export function RevisionRun({
 
   return (
     <Dialog label="Revision Run" kind="run" close={exit} busy={busy}>
-      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-10">
+      <div className="run-hud flex items-center justify-between gap-3 px-4 py-3 sm:px-10">
         <div className="flex items-center gap-4">
-          <h1 className="font-display text-xl sm:text-2xl">Revision Run</h1>
-          <span className="font-mono text-xs text-ink-muted">
+          <h1 className="font-game text-lg sm:text-2xl">Revision Run</h1>
+          <span className="font-mono text-xs text-white">
             {Math.min(deck.length, steps.length + 1)} / {deck.length}
           </span>
         </div>
@@ -102,22 +105,22 @@ export function RevisionRun({
           Exit
         </button>
       </div>
-      <div className="h-1 bg-line">
+      <div className="h-1 bg-[#384666]">
         <div
-          className="h-full bg-brass-bright transition-all"
+          className="h-full bg-[#ffd379] transition-all"
           style={{ width: `${(100 * steps.length) / deck.length}%` }}
         />
       </div>
-      <section className="mx-auto flex w-full max-w-[650px] flex-1 flex-col justify-center gap-7 px-5 py-8 text-center">
+      <section className="run-board">
         {current ? (
           <>
-            <div className="flex items-center justify-between gap-4 font-mono text-xs text-brass">
+            <div className="run-tally flex items-center justify-between gap-4 text-sm">
               <div className="flex items-center gap-2">
                 <span className="cadence-meter flex h-8 items-center gap-1" aria-hidden="true">
                   {Array.from({ length: 12 }, (_, i) => (
                     <span
                       key={i}
-                      className={i <= chain ? "bg-brass" : "bg-line-strong"}
+                      className={i <= chain ? "bg-brass" : "bg-[#7581a2]"}
                       style={{ height: 8 + (i % 3) * 4, animationDelay: i * 65 + "ms" }}
                     />
                   ))}
@@ -128,7 +131,7 @@ export function RevisionRun({
             </div>
             <div className="relative">
               {steps.length + 1 < deck.length && (
-                <div className="panel absolute inset-0 translate-y-2 rotate-[-2deg] rounded-3xl" />
+                <div className="absolute inset-0 translate-y-2 rotate-[-2deg] rounded-lg border-2 border-[#d9ad62] bg-[#112342] shadow-xl" />
               )}
               <motion.article
                 key={current.id}
@@ -141,9 +144,13 @@ export function RevisionRun({
                 initial={{ opacity: 0, x: reduce ? 0 : direction * 38 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.25 }}
-                className="relative flex min-h-[300px] touch-pan-y flex-col items-center justify-center gap-5 rounded-3xl border border-line-strong bg-card p-6 shadow-panel sm:p-12"
+                className="game-frame recall-card touch-pan-y"
                 aria-live="polite"
               >
+                <Filigree />
+                <div className="station-seal" aria-hidden="true">
+                  <Emblem size={26} strokeWidth={1.5} />
+                </div>
                 <p className="atlas-label" style={{ color: `var(--${current.stage})` }}>
                   {labels[current.stage]} orbit
                 </p>
@@ -158,8 +165,13 @@ export function RevisionRun({
                 )}
               </motion.article>
             </div>
-            <div className="flex flex-wrap justify-center gap-2">
-              <button aria-keyshortcuts="S" className="btn" onClick={() => act("skip")} disabled={busy}>
+            <div className="run-actions">
+              <button
+                aria-keyshortcuts="S"
+                className="btn"
+                onClick={() => act("skip")}
+                disabled={busy}
+              >
                 <SkipForward size={16} />
                 Skip <kbd>S</kbd>
               </button>
@@ -173,10 +185,14 @@ export function RevisionRun({
                 Revised <kbd>Space</kbd>
               </button>
             </div>
-            <p className="text-xs text-ink-muted sm:hidden">Swipe right to revise or left to skip.</p>
+            <p className="text-xs text-white sm:hidden">Swipe right to revise or left to skip.</p>
           </>
         ) : (
-          <div className="animate-fade-up grid justify-items-center gap-5" aria-live="polite">
+          <div
+            className="game-frame animate-fade-up grid justify-items-center gap-5 p-7"
+            aria-live="polite"
+          >
+            <Filigree />
             <div className="relative aspect-square w-52">
               <SkyPlate />
               <svg viewBox="-310 -310 620 620" className="absolute inset-0" aria-hidden="true">
@@ -203,7 +219,7 @@ export function RevisionRun({
                 })}
               </svg>
             </div>
-            <h2 className="font-display text-4xl">Run complete</h2>
+            <h2 className="font-game text-2xl sm:text-3xl">Run complete</h2>
             <p>
               {completed.length} revised · {solid} solidified ·{" "}
               <strong className="text-brass">+{points} lumen</strong>
@@ -219,14 +235,14 @@ export function RevisionRun({
           </div>
         )}
         {error && (
-          <p role="alert" className="text-sm text-day3">
+          <p role="alert" className="rounded bg-[#421b19] p-2 text-sm text-[#ffd7c7]">
             {error}
           </p>
         )}
         <button
           aria-keyshortcuts="Z"
           disabled={busy || !steps.length}
-          className="mx-auto flex items-center gap-2 p-2 text-xs text-ink-muted"
+          className="run-undo mx-auto flex items-center gap-2 p-2 text-sm"
           onClick={() => act("undo")}
         >
           <RotateCcw size={14} />

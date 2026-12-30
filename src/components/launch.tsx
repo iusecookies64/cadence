@@ -152,6 +152,31 @@ function matches(text: string, query: string) {
   return true;
 }
 
+function ChapterLabel({
+  chapter,
+  subject,
+}: {
+  chapter: ChapterOptionDTO;
+  subject?: SubjectOptionDTO;
+}) {
+  return (
+    <span className="grid min-w-0 flex-1 gap-1">
+      <span className="font-medium leading-snug text-ink">{chapter.name}</span>
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className={`size-2 shrink-0 rounded-full ${getSubjectColor(subject?.color).dot}`} />
+          {subject?.name}
+        </span>
+        {chapter.status === "completed" && (
+          <span className="rounded border border-weekly-line bg-weekly-soft px-1.5 text-[11px] text-weekly">
+            Completed
+          </span>
+        )}
+      </span>
+    </span>
+  );
+}
+
 function LaunchPalette({
   data,
   initial,
@@ -269,29 +294,29 @@ function LaunchPalette({
             className="field flex items-center gap-2 text-left"
             onClick={() => setMode("search")}
           >
-            <span
-              className={`size-2 shrink-0 rounded-full ${getSubjectColor(byId.get(selected.subjectId)?.color).dot}`}
-            />
-            <span className="flex-1 truncate">
-              {byId.get(selected.subjectId)?.name} / {selected.name}
-              {selected.status === "completed" && " ✓"}
-            </span>
-            <ChevronDown size={16} />
+            <ChapterLabel chapter={selected} subject={byId.get(selected.subjectId)} />
+            <ChevronDown size={16} className="shrink-0 text-brass" />
           </button>
         )}
         {mode === "search" && (
-          <div className="overflow-hidden rounded-xl border border-line">
-            <div className="flex items-center gap-2 border-b border-line px-3">
-              <Search size={16} />
+          <div className="overflow-hidden rounded-md border border-line-strong bg-card focus-within:border-brass focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brass-bright">
+            <div className="flex items-center gap-2.5 border-b border-line px-3">
+              <Search size={16} className="shrink-0 text-brass" />
               <input
                 autoFocus
-                className="w-full py-3 text-sm outline-none"
+                className="min-w-0 flex-1 py-3 text-base placeholder:text-ink-subtle !outline-none sm:text-sm"
+                role="combobox"
+                aria-expanded="true"
+                aria-controls="chapter-options"
+                aria-autocomplete="list"
+                aria-activedescendant={filtered[cursor] ? `chapter-option-${cursor}` : undefined}
                 placeholder="Find a subject or chapter"
                 aria-label="Find a subject or chapter"
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value);
                   setCursor(0);
+                  results.current?.scrollTo(0, 0);
                 }}
                 onKeyDown={(e) => {
                   if (!["ArrowDown", "ArrowUp"].includes(e.key) || !filtered.length) return;
@@ -303,23 +328,32 @@ function LaunchPalette({
                 }}
               />
             </div>
-            <div className="max-h-44 overflow-y-auto p-1" ref={results}>
+            <div
+              id="chapter-options"
+              role="listbox"
+              aria-label="Chapters"
+              className="max-h-56 space-y-1 overflow-y-auto p-1.5"
+              ref={results}
+            >
               {filtered.map((c, i) => (
                 <button
                   key={c.id}
                   type="button"
-                  className={`flex w-full items-center gap-2 rounded-lg p-2 text-left text-sm hover:bg-linen ${cursor === i ? "bg-linen" : ""}`}
+                  id={`chapter-option-${i}`}
+                  role="option"
+                  aria-selected={selected?.id === c.id}
+                  tabIndex={-1}
+                  className={`flex w-full items-center gap-2 rounded border px-2.5 py-2 text-left text-sm hover:bg-linen ${cursor === i ? "border-brass-line bg-brass-soft" : "border-transparent"}`}
                   onClick={() => choose(c)}
                 >
-                  <span
-                    className={`size-2 shrink-0 rounded-full ${getSubjectColor(byId.get(c.subjectId)?.color).dot}`}
-                  />
-                  {byId.get(c.subjectId)?.name} / {c.name}
-                  {c.status === "completed" && " ✓"}
+                  <ChapterLabel chapter={c} subject={byId.get(c.subjectId)} />
+                  {selected?.id === c.id && <Check size={17} className="shrink-0 text-brass" />}
                 </button>
               ))}
-              {!filtered.length && <p className="p-3 text-sm">No matching chapter</p>}
             </div>
+            {!filtered.length && (
+              <p role="status" className="px-3 pb-3 text-sm text-ink-muted">No matching chapter</p>
+            )}
           </div>
         )}
         {creating && (

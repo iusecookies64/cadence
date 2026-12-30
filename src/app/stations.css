@@ -1,0 +1,138 @@
+/* The four instruments share an inscribed heading and a brass seal. */
+.station-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 4px 16px;
+  border-bottom: 1px solid var(--brass-line);
+  position: relative;
+}
+.station-head::after {
+  content: "";
+  position: absolute;
+  inset: auto 50% -4px;
+  width: 7px;
+  height: 7px;
+  background: var(--brass);
+  transform: rotate(45deg);
+  box-shadow: 7px -7px 0 -2px var(--brass), -7px 7px 0 -2px var(--brass);
+}
+.station-head .atlas-label {
+  color: var(--brass);
+  margin-bottom: .5rem;
+}
+.station-heading {
+  display: flex;
+  align-items: center;
+  gap: 1.15rem;
+  margin-right: auto;
+}
+.station-seal {
+  flex: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  aspect-ratio: 1;
+  margin-inline: 6px;
+  border: 3px double #cc9e59;
+  border-radius: 50%;
+  color: #ffdf9b;
+  background: radial-gradient(circle at 45% 25%, #365775, #102446 60%, #061227);
+  box-shadow: 0 3px 9px #060d2040, 0 0 0 3px var(--brass-soft), 0 0 0 4px var(--brass-line);
+}
+.station-seal::before,
+.station-seal::after {
+  position: absolute;
+  content: "";
+  inset: -10px;
+  background: linear-gradient(#ffe7a1, #c48941);
+  clip-path: polygon(50% 0, 56% 12%, 44% 12%, 50% 0, 50% 100%, 44% 88%, 56% 88%, 50% 100%);
+}
+.station-seal::after { transform: rotate(90deg); }
+@media (max-width: 639px) {
+  .station-heading { gap: .75rem; }
+  .station-head .atlas-label { font-size: 9px; }
+  .station-seal { width: 40px; }
+  .station-seal > svg { width: 20px; }
+}
+
+/* Miniature night skies painted into the chapter plaques. */
+.chapter-sky,
+.survey-sky {
+  --star: #fff5d4;
+  --card: #101c38;
+  color: #b6e7ff;
+  background:
+    radial-gradient(ellipse at 15% 130%, #29567d, transparent 64%),
+    radial-gradient(ellipse at 70% -35%, #44427c, transparent 68%), #08162f;
+  box-shadow: inset 0 0 0 3px #050d20a1, inset 0 0 0 4px #e4bd733d;
+}
+.survey-sky { color: #fff5df; border: 1px solid var(--brass); }
+.chapter-sky {
+  border-bottom: 1px solid #c99b5b;
+  transition: filter .24s;
+}
+.locked-chart .chapter-sky { color: #ffe191; }
+button:hover .chapter-sky { filter: brightness(1.22); }
+.chapter-sky > svg:first-child { filter: drop-shadow(0 0 4px #cfdeff66); }
+.chapter-sky::before {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: #ffe5a1;
+  border: 1px solid #bc8743;
+  rotate: 45deg;
+  bottom: -4px;
+  left: calc(50% - 4px);
+}
+.atlas-medal {
+  position: relative;
+  margin-bottom: 10px;
+}
+.atlas-medal::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(currentColor 0deg 2deg, transparent 2deg 12deg);
+  mask: radial-gradient(transparent 62%, black 63%);
+  opacity: .65;
+}
+.atlas-medal::after {
+  content: "";
+  position: absolute;
+  inset: 100% 12px auto;
+  height: 17px;
+  background: linear-gradient(90deg, currentColor, transparent, currentColor);
+  clip-path: polygon(0 0, 50% 18%, 100% 0, 100% 100%, 50% 56%, 0 100%);
+}
+.atlas-medal[data-earned=true] {
+  color: #704009;
+  border-color: #ffdf97;
+  background: linear-gradient(130deg, #c18539, #fff1b4 42%, #e4ab50 70%, #ffe1a5);
+  box-shadow: 0 0 0 2px #a06832, 0 0 16px 3px #fac56180;
+}
+.atlas-medal[data-earned=true]::before,
+.atlas-medal[data-earned=true]::after { color: var(--brass-bright); }
+
+.chart-day[aria-pressed=true] {
+  box-shadow: inset 0 0 0 1px var(--brass), inset 0 0 14px var(--brass-line);
+  background-color: var(--brass-soft);
+}
+.chart-day[aria-pressed=true]::after {
+  content: "";
+  position: absolute;
+  inset: 5px 5px auto auto;
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  background: var(--brass);
+}
+.chart-day[aria-current=date] > span:first-child {
+  background: linear-gradient(135deg, #ffe6a6 20%, #df9a46);
+  color: #392004;
+  box-shadow: 0 0 0 1px #714823, 0 0 10px #ffc464a1;
+}

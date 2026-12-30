@@ -1,0 +1,301 @@
+.game-stage, .game-stage > .page-entry {
+  min-height: 0;
+  height: 100%;
+}
+.orbit-game {
+  width: min(100%, 1440px);
+  height: 100%;
+  margin: auto;
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr min(52vw, 780px) 1fr;
+  grid-template-rows: minmax(0, 1fr) 103px;
+  grid-template-areas: "filters map tools" ". play .";
+  align-items: center;
+  justify-items: center;
+}
+.orbit-title,
+.play-controls {
+  color: #fff4d1;
+  text-align: center;
+  text-shadow: 0 2px 4px #020615, 0 0 14px #021335;
+}
+.orbit-title {
+  width: 42%;
+  position: absolute;
+  top: calc(0px - var(--head));
+  height: var(--head);
+  display: grid;
+  align-content: center;
+  padding-top: 7px;
+}
+.orbit-title h1 {
+  font: 600 clamp(26px, 3vw, 38px)/1.16 var(--font-game);
+  color: #ffe19d;
+  letter-spacing: .06em;
+}
+.orbit-title p {
+  font-size: 12px;
+  letter-spacing: .09em;
+}
+.orrery-field {
+  grid-area: map;
+  container-type: size;
+  overflow: clip;
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.orbit-chart {
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: drop-shadow(0 9px 20px #030b24aa);
+  --brass: #fed487;
+  --card: #0b1e3c;
+  --line-strong: #aa8856;
+  --day0: #ffc04b;
+  --day3: #ff805e;
+  --weekly: #64e6c9;
+}
+.planet-face {
+  box-shadow: 0 0 0 1px #ffe79c, 0 0 0 3px #07172d, 0 0 12px #94d4ff88;
+}
+.planet-face i { box-shadow: 0 0 1px 1px #070a21; }
+.pause-orbits {
+  top: 3%;
+  right: max(1%, calc((100% - 100cqh)/2 - 20px));
+}
+.round-control.pause-orbits {
+  width: 40px;
+  height: 40px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pause-orbits { display: none; }
+}
+.stage-keys {
+  grid-area: filters;
+  display: grid;
+  gap: 13px;
+  justify-self: start;
+  margin-left: max(3vw, 18px);
+}
+.orbit-filter {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 1fr auto;
+  gap: 11px;
+  background: var(--console);
+  box-shadow: var(--bevel);
+  color: #fff3d5;
+  border: 1px solid #c29451;
+  border-radius: 35px 8px 8px 35px;
+  height: 54px;
+  padding: 2px 16px 2px 10px;
+  font: 600 clamp(13px, 1.2vw, 16px)/1.2 var(--font-game);
+  text-align: left;
+  transition: filter .2s, transform .2s;
+}
+.orbit-filter strong {
+  color: var(--gem);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  min-width: 1.7em;
+  text-align: right;
+}
+[data-stage=day0] { --gem: #ffc04b; }
+[data-stage=day3] { --gem: #ff845f; }
+[data-stage=weekly] { --gem: #64e6c9; }
+.orbit-filter:hover { filter: brightness(1.2); }
+.orbit-filter[aria-pressed=true] {
+  border-color: var(--gem);
+  color: var(--gem);
+  box-shadow: var(--bevel), 0 0 14px color-mix(in srgb, var(--gem) 48%, transparent);
+}
+.orbit-gem {
+  width: 32px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  position: relative;
+  background: radial-gradient(at 35% 30%, white, var(--gem) 28%, #090625 84%);
+  box-shadow: 0 0 0 1px var(--gem), 0 0 12px color-mix(in srgb, var(--gem) 55%, transparent);
+}
+.orbit-gem::before {
+  content: "";
+  position: absolute;
+  inset: 32% -22%;
+  rotate: -28deg;
+  border-radius: 50%;
+  border-bottom: 2px solid var(--gem);
+  box-shadow: 0 1px 1px #050e2c77;
+}
+[data-stage=day0] .orbit-gem::before { inset: -5px; border: 1px dashed var(--gem); }
+[data-stage=weekly] .orbit-gem::before { rotate: 24deg; border-bottom: 3px double var(--gem); }
+.map-tools {
+  grid-area: tools;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  justify-self: end;
+  margin-right: max(3vw, 24px);
+}
+.map-tools button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-direction: row-reverse;
+  font: 600 14px/1.2 var(--font-game);
+  color: #fff1ca;
+  text-shadow: 0 1px 2px #070818, 0 0 4px #061123, 1px 1px 10px #000;
+}
+.map-tools .round-control { width: 52px; height: 52px; }
+.map-tools button:hover .round-control { filter: brightness(1.3); }
+.map-tools button svg { stroke-width: 1.6; }
+.play-controls {
+  grid-area: play;
+  align-self: start;
+  margin-top: 2px;
+}
+.play-controls p {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 9px;
+  text-shadow: 0 1px 3px #01091c, 0 0 6px #010c24, 0 0 12px #020718;
+}
+.play-controls .game-action { width: min(320px, 90vw); }
+.queue-scroll {
+  grid-area: map;
+  width: 95%;
+  height: calc(100% - 22px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--brass-line) transparent;
+  padding: 20px;
+}
+.queue-scroll p.atlas-label { margin: 4px auto 16px; }
+@media (max-width: 1020px) {
+  .stage-keys { margin-left: 12px; }
+  .orbit-filter { gap: 7px; height: 46px; padding-right: 10px; }
+  .orbit-gem { width: 23px; }
+  .map-tools { margin-right: 15px; }
+}
+@media (max-width: 760px), (max-aspect-ratio: 9/10) {
+  .orbit-game {
+    padding: 0 10px;
+    grid-template-columns: 100%;
+    grid-template-rows: 61px minmax(0, 1fr) 55px 58px 100px;
+    grid-template-areas: "title" "map" "filters" "tools" "play";
+  }
+  .orbit-title {
+    grid-area: title;
+    position: static;
+    height: auto;
+    width: min(100%, 440px);
+    padding: 0;
+  }
+  .orbit-title h1 { font-size: clamp(24px, 6vw, 32px); }
+  .orbit-title p { font-size: 11px; }
+  .stage-keys {
+    margin: 0;
+    grid-template-columns: 1.1fr 1fr 1fr;
+    gap: 5px;
+    justify-self: center;
+    width: min(100%, 510px);
+  }
+  .orbit-filter {
+    font-size: clamp(11px, 3vw, 14px);
+    padding: 3px 7px;
+    height: 44px;
+    gap: 6px;
+    border-radius: 8px;
+    justify-items: center;
+  }
+  .orbit-filter strong { min-width: 0; }
+  .orbit-gem { width: 16px; }
+  [data-stage=day0] .orbit-gem::before { inset: -3px; }
+  .map-tools {
+    justify-self: center;
+    width: min(100%, 480px);
+    margin: 0;
+    flex-direction: row;
+    justify-content: space-evenly;
+    gap: 2px;
+  }
+  .map-tools button {
+    flex-direction: row;
+    justify-content: center;
+    gap: 5px;
+    font-size: clamp(10px, 2.95vw, 13px);
+    min-height: 44px;
+  }
+  .map-tools .round-control { width: 33px; height: 33px; }
+  .map-tools button svg { width: 16px; height: 16px; }
+  .play-controls { align-self: center; margin-top: -6px; }
+  .play-controls p { font-size: 12px; margin-bottom: 7px; }
+  .play-controls .game-action { height: 46px; }
+  .queue-scroll { width: 98%; padding: 14px; }
+}
+@media (max-width: 370px) {
+  .orbit-filter { grid-template-columns: 1fr auto; }
+  .orbit-gem { display: none; }
+  .map-tools button { gap: 3px; }
+}
+@media (max-height: 685px) and (orientation: portrait) {
+  .orbit-game { grid-template-rows: 40px minmax(0, 1fr) 45px 45px 83px; }
+  .orbit-title h1 { font-size: 20px; }
+  .play-controls p { margin-bottom: 3px; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .observatory { --head: 54px; --foot: 57px; }
+  .game-dock { max-width: 530px; }
+  .game-dock > * { flex-direction: row; justify-content: center; height: 36px; padding: 0; font-size: 10px; }
+  .game-dock > a svg { width: 17px; height: 17px; }
+  .game-dock .dock-count { left: -10px; top: -10px; }
+  .game-dock > * { gap: 8px; }
+  .dock-launch span { width: 28px; margin: 0; }
+  .rank-badge { width: min(27vw, 196px); }
+  .rank-badge > svg { width: 36px; }
+  .orbit-game {
+    padding: 0;
+    grid-template-areas: "filters map tools" "filters play tools";
+    grid-template-columns: 1fr 46% 1fr;
+    grid-template-rows: minmax(0,1fr) 63px;
+  }
+  .orbit-title { position: absolute; grid-area: auto; width: 34%; height: var(--head); padding: 0; }
+  .orbit-title h1 { font-size: 19px; }
+  .orbit-title p { font-size: 10px; }
+  .stage-keys { display: flex; flex-direction: column; gap: 6px; padding-left: 12px; width: 100%; max-width: 175px; }
+  .orbit-filter { font-size: 11px; height: 41px; }
+  .orbit-gem { width: 18px; }
+  .map-tools { flex-direction: column; margin-right: 15px; gap: 6px; justify-self: end; width: auto; }
+  .map-tools button { flex-direction: row-reverse; font-size: 11px; justify-content: flex-end; }
+  .map-tools .round-control { width: 37px; height: 37px; }
+  .map-tools button svg { width: 18px; height: 18px; }
+  .play-controls p { font-size: 11px; margin-bottom: 2px; }
+  .play-controls .game-action { width: min(42vw, 280px); height: 39px; min-height: 39px; font-size: 12px; }
+}
+
+.planet-face.numbered {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(at 50% -20%, color-mix(in srgb, var(--gem), #102550 42%), #0c1c39 78%);
+  box-shadow: 0 0 0 1px var(--gem), 0 0 0 3px #07172d, 0 0 12px #94d4ff88;
+  color: #fff3cd;
+  font: 600 min(12px, calc(var(--diameter) * .44))/1 var(--font-sans);
+}
+.planet-face.numbered span {
+  animation: orbit-spin var(--period) linear infinite reverse;
+}
+.orbit-chart:is([data-paused="true"], :hover, :focus-within) .numbered span {
+  animation-play-state: paused;
+}
+
+.planet-face.numbered.overdue::before {
+  inset: -3px;
+  box-shadow: 0 0 6px var(--day3-glow);
+  animation: group-pulse 2.5s infinite;
+}
+@keyframes group-pulse { 50% { opacity: .55; } }
